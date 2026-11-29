@@ -1,0 +1,1 @@
+-- TODO(Phase 0): Initialize vector extension, migrator/app_user roles, RLS policies, and append-only ledger trigger.
