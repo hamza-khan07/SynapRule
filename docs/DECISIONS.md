@@ -1,35 +1,46 @@
 # Architecture Decision Records (ADR)
 
+Reference specification: [`docs/srds/SynapRule-FinalSRDs.pdf`](srds/SynapRule-FinalSRDs.pdf) ([`SynapeRule-FinalSRDS.docx`](srds/SynapeRule-FinalSRDS.docx)).
+
 ## ADR-001: Node.js Runtime Version (`>=22` / Node 22 LTS)
 - **Status**: Accepted
-- **Context**: The SRDS (Table 2.2 / Table 3.15) specifies Node.js 20 LTS. Node.js 20 reaches end-of-life in April 2026, prior to final project completion and defense.
+- **Context**: Initial project planning noted Node.js 20 LTS, which reaches end-of-life in April 2026 prior to final FYP defense. The current SRDS (`Table 2.2`, `Table 3.15`, `Table 5.2`, `Figure 5.2`) is aligned on **Node.js 22 LTS**.
 - **Decision**: Standardize Docker images (`apps/api/Dockerfile`, `apps/web/Dockerfile`) on **Node.js 22 LTS** and configure `engines.node` in `package.json` as `">=22"` (supporting local Node 24+ development environments as well).
 - **Consequences**: Security patches and modern native `fetch`/WebCrypto support remain active throughout FYP-I and FYP-II.
 
-## ADR-002: Modular Monolith in `apps/api`
+## ADR-002: Modular Monolith in `apps/api` & Governance-Owned LLM Adapters
 - **Status**: Accepted
-- **Context**: A two-developer team must deliver a 30% working demo quickly while keeping clear boundaries for future modules (e.g., Learning, Integrations, Knowledge Graph, Multimodal Evidence).
-- **Decision**: Implement `apps/api` as a **Modular Monolith** mirroring SRDS Table 5.1 (`tenancy-identity`, `policy-management`, `rule-engine`, `coaching`, `oversight-audit`, `analytics-risk`, `ai-governance`, plus empty placeholders `learning` and `integration-notification`). Each module uses `routes -> controller -> service -> repository`, exports only via `index.ts`, never accesses another module's internals or tables directly, and communicates side effects via an in-process typed `DomainEventBus`.
-- **Consequences**: Zero distributed-transaction overhead during demo/FYP delivery while preserving clean seams to extract services later if needed.
+- **Context**: A two-developer team must deliver a 30% working demo quickly while keeping clear boundaries for future modules (e.g., Learning, Integrations, Knowledge Graph, Multimodal Evidence). Additionally, all LLM completions must obey central PII masking, budget ceilings, and logging.
+- **Decision**: Implement `apps/api` as a **Modular Monolith** mirroring SRDS `Table 5.1` (`tenancy-identity`, `policy-management`, `rule-engine`, `coaching`, `oversight-audit`, `analytics-risk`, `ai-governance`, plus empty placeholders `learning` and `integration-notification`). Each module uses `routes -> controller -> service -> repository`, exports only via `index.ts`, never accesses another module's internals or tables directly, and communicates side effects via an in-process typed `DomainEventBus`. Per updated SRDS `Section 3.3.3`, `Table 5.1`, and `Table 5.2`, pluggable `LLMProvider` adapters (commercial LLM API and local Ollama `:11434`) live inside `ai-governance`, leaving `services/ai` (FastAPI) stateless with zero direct LLM calls.
+- **Consequences**: Zero distributed-transaction overhead during demo/FYP delivery and unified AI governance across all language-model callers, while preserving clean seams to extract services later.
 
 ## ADR-003: Database-Enforced Tenant Isolation via `FORCE ROW LEVEL SECURITY`
 - **Status**: Accepted
-- **Context**: SRDS `FR-3.2` and `SE-03` mandate database-level tenant isolation (not application-only filtering). Child tables in the ERD (`policy_document`, `clause`, `flag`, etc.) originally implied indirect tenant ownership via parent joins.
+- **Context**: SRDS `FR-3.2`, `SE-03`, and `Section 5.3.1` mandate database-level tenant isolation without fragile parent-join RLS policies.
 - **Decision**:
-  1. Add `tenant_id` directly to every tenant-owned table (including child tables) and attach PostgreSQL `ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY` policies checking `tenant_id = NULLIF(current_setting('app.current_tenant', true), '')::uuid`.
+  1. Add `tenant_id` directly to every tenant-owned table (including child and join tables such as `document_version`, `clause`, `rule_version`, `rule_clause`, `coaching_check`, `flag`, `citation`, and `verdict`) and attach PostgreSQL `ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY` policies checking `tenant_id = NULLIF(current_setting('app.current_tenant', true), '')::uuid`.
   2. Separate DB roles: `migrator` (owner, used only for migrations/seeds/tamper test) and `app_user` (runtime API user, NOT owner and NOT superuser).
   3. Wrap runtime Prisma operations in a client extension transaction that executes `set_config('app.current_tenant', tenantId, true)` before running queries.
-  4. Seed a dedicated `'platform'` system tenant for Platform Super Admin so `tenant_id` remains non-null everywhere, and provide a restricted `SECURITY DEFINER` `auth_lookup_user(p_email text)` function (fixed `search_path`) for pre-auth login lookup.
+  4. Keep `role` as a global shared lookup table without `tenant_id`, seed a reserved `'platform'` system tenant for Platform Super Admin so `tenant_id` remains non-null everywhere, and use a constrained `SECURITY DEFINER` function `auth_lookup_user(p_email text)` (fixed `search_path`) for pre-auth login lookup.
 - **Consequences**: Fast single-column RLS checks without join overhead and strong defense-in-depth against missing `WHERE tenant_id` clauses.
 
 ## ADR-004: Embedding Model Selection (`intfloat/multilingual-e5-small`, 384-dim)
 - **Status**: Accepted
-- **Context**: SRDS Figure 5.8 depicts `clause.embedding vector(768)` (e.g., base-sized models), whereas CPU-only demo constraints require fast local inference and Urdu / Roman-Urdu to English retrieval parity (`FR-1.5`, `PR-07`).
+- **Context**: Earlier drafts showed `vector(768)`, whereas CPU-only demo constraints require fast local inference alongside Urdu / Roman-Urdu to English retrieval parity (`FR-1.5`, `PR-07`). The current SRDS (`Table 2.2`, `FR-1.3`, `FR-1.4`, `Table 3.15`, `Table 5.1`–`5.4`, `Figure 5.3`, `Figure 5.8`) specifies **384-dimensional** embeddings using `intfloat/multilingual-e5-small`.
 - **Decision**: Standardize on **`intfloat/multilingual-e5-small`** producing **384-dimensional** normalized vectors (`Unsupported("vector(384)")` in Prisma) with mandatory `"query: "` and `"passage: "` prefixes in `services/ai`.
 - **Consequences**: Lower RAM footprint and faster CPU embedding latency while preserving cross-lingual Urdu/Roman-Urdu retrieval quality.
 
 ## ADR-005: PostgreSQL Keyword Search via Generated `tsvector` (`'simple'`)
 - **Status**: Accepted
-- **Context**: SRDS `FR-1.3` and `FR-1.4` require combining keyword search and dense vector search (hybrid retrieval). Pure English stemming (`'english'`) corrupts Roman Urdu, Urdu transliterations, and domain acronyms (e.g., `CNIC`, `IBAN`, `FATF`).
-- **Decision**: Add a PostgreSQL stored generated column `search_vector tsvector GENERATED ALWAYS AS (to_tsvector('simple', coalesce(section_no, '') || ' ' || body)) STORED` indexed with a `GIN` index on `clause`.
+- **Context**: SRDS `Table 1.2`, `FR-1.3`, `FR-1.4`, `Table 5.3`, `Table 5.4`, and `Figure 5.8` require combining PostgreSQL full-text keyword search over a generated `search_vector` (`tsvector`) column with `pgvector` dense cosine search. Pure English stemming (`'english'`) corrupts Roman Urdu, Urdu transliterations, and domain acronyms (e.g., `CNIC`, `IBAN`, `FATF`).
+- **Decision**: Define `search_vector tsvector GENERATED ALWAYS AS (to_tsvector('simple', coalesce(section_no, '') || ' ' || body)) STORED` indexed with a `GIN` index on `clause`.
 - **Consequences**: Zero external search engine needed; deterministic lexical matching for English, numeric clause IDs, and Roman-Urdu terms alongside `pgvector` cosine similarity.
+
+## ADR-006: Per-Tenant Audit Ledger Chaining, Advisory Locking & Checkpoints (`Algorithm 3`)
+- **Status**: Accepted
+- **Context**: SRDS `FR-7.1`, `FR-7.2`, `FR-C.7`, `SE-07`, `Figure 5.5`, `Figure 5.9`, and `Algorithm 3` specify strict per-tenant monotonic sequencing, database immutability, PII redaction, and periodic Merkle checkpoints.
+- **Decision**:
+  1. Key `ledger_entry` by composite `PK (tenant_id, seq)` (starting at `1` per tenant), allow nullable `actor_user_id` (`NULL` for system events), and store redacted `payload jsonb` alongside `payload_hash`.
+  2. Serialize concurrent appends per tenant using `pg_advisory_xact_lock(hash(tenant.id))` inside a transaction running as `app_user` (`SELECT, INSERT` privileges only, reinforced by a `BEFORE UPDATE OR DELETE` trigger), hashing `SHA256(prev || tenant.id || seq || eventType || payloadHash || timestampUTC)`.
+  3. Store a `ledger_checkpoint(tenant_id, up_to_seq, merkle_root)` (`PK (tenant_id, up_to_seq)`) every `1,000` entries per tenant and verify both entry chains and checkpoint Merkle roots via `GET /api/v1/audit/ledger/verify`.
+- **Consequences**: Prevents cross-tenant lock contention while guaranteeing deterministic per-tenant tamper detection and efficient range/checkpoint verification.

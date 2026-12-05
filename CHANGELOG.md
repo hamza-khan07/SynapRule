@@ -2,6 +2,28 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.3-docs] - 2026-12-05
+### Changed
+- Synced all workspace markdown documentation ([`AGENTS.md`](AGENTS.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/DECISIONS.md`](docs/DECISIONS.md), [`docs/DEMO_SCOPE.md`](docs/DEMO_SCOPE.md), [`docs/SETUP.md`](docs/SETUP.md), and [`docs/PROGRESS.md`](docs/PROGRESS.md)) with the updated authoritative SRDS ([`docs/srds/SynapRule-FinalSRDs.pdf`](docs/srds/SynapRule-FinalSRDs.pdf) / [`docs/srds/SynapeRule-FinalSRDS.docx`](docs/srds/SynapeRule-FinalSRDS.docx)) while keeping all Hamza/Zain ownership assignments unchanged:
+  - Replaced stale references to `SynapRule-SRDsFinal.pdf` / `FINALSRDS.docx` with the new SRDS filenames.
+  - Added `ADR-006` and updated architecture/ledger notes to match `Algorithm 3` (`pg_advisory_xact_lock`, hash including `tenant.id` and `seq`, `ledger_checkpoint(tenant_id, up_to_seq, merkle_root)`, and PII-redacted `payload`).
+  - Updated `ADR-001` through `ADR-005` and Mermaid diagrams for stateless `services/ai`, `AI Governance Layer`-hosted `LLMProvider` adapters (cloud API + optional Ollama `:11434`), direct `tenant_id` `FORCE RLS` (`Section 5.3.1`), `token_version` session revocation, and `MCP TypeScript SDK`.
+
+## [0.1.2-docs] - 2026-12-05
+### Changed
+- Synced module, FR, and UC ownership in [`docs/PROGRESS.md`](docs/PROGRESS.md) to match [`AGENTS.md`](AGENTS.md) (`Hamza`: `services/ai`, parsing, embeddings, hybrid retrieval, synthetic policy docs; `Zain`: `apps/api`, `apps/web`, auth/RBAC, core modules, audit ledger).
+
+## [0.1.1-srds] - 2026-12-03
+### Changed
+- Aligned [`docs/srds/FINALSRDS.docx`](docs/srds/FINALSRDS.docx) with Phase 0 architecture decisions (`ADR-001` through `ADR-005`):
+  - Updated remaining `Node.js 20` references (`Table 2.2`, `Figure 5.2`) to `Node.js 22 LTS`.
+  - Aligned clause retrieval and schema (`Table 3.1` `FR-1.3`/`FR-1.4`, `Table 3.15`, `Table 5.1`, `Table 5.3`, `Table 5.4`, `Figure 2.2`, `Figure 5.1`, `Figure 5.3`, `Figure 5.8`) to `384`-dim `intfloat/multilingual-e5-small` embeddings and generated PostgreSQL `tsvector` (`'simple'`) keyword search.
+  - Updated multi-tenancy and RLS documentation (`Section 5.3`, `Table 5.1`, `Table 5.3`, `Table 5.4`, `Figure 5.1`, `Figure 5.3`, `Figure 5.8`–`5.10`) to reflect direct `tenant_id` on all tenant-owned child tables, `FORCE ROW LEVEL SECURITY` via non-owner `app_user` (`migrator` for migrations), constrained `SECURITY DEFINER` `auth_lookup_user` for pre-auth login, global `role` lookup, reserved `'platform'` system tenant, `tenant.slug`/`domain`/`confidence_threshold`, and `users.failed_login_attempts`/`locked_until`/`token_version`.
+  - Moved `LLMProvider` adapters under Core `AI Governance Layer` across `Section 3.3.3`, `Table 5.1`, `Table 5.2`, `Figure 2.2`, `Figure 5.1`, and `Figure 5.2`; aligned `Table 3.15` MCP SDK entry to `MCP TypeScript SDK`.
+  - Updated ledger design (`Algorithm 3`, `Algorithm 1`, `Algorithm 8`, `Table 5.3`, `Table 5.4`, `Figure 5.5`, `Figure 5.9`) with composite `PK (tenant_id, seq)`, nullable `actor_user_id`, redacted `payload`, and `ledger_checkpoint` Merkle-root checkpoints every `1,000` entries.
+  - Standardized `/api/v1` routes across `Table 5.3`, `Table 5.5` (`POST /api/v1/checks`), and sequence diagrams (`Figure 5.11`–`5.33`, including `GET /api/v1/audit/ledger/verify` and `POST /api/v1/audit/exam-packs`).
+  - Cleaned up `FINALSRDS.docx` formatting: restored `TableCaption` styling and stripped 6 manual line breaks on `Table 2.2`, removed 90 redundant empty spacer/break paragraphs, converted manual page breaks to `pageBreakBefore`, enforced `<w:cantSplit/>` on all 353 missing table rows (all 23 Use Case forms and 8 Algorithm boxes), added shaded styling to Algorithm boxes, scaled resized figures proportionally, converted List of Figures (42) and List of Tables (34) page references to bookmark-backed `PAGEREF` fields, and enabled `updateFields` on open.
+
 ## [0.1.0-setup] - 2026-11-30
 ### Added
 - Initialized Git repository on `main` and scaffolded pnpm + Turborepo monorepo (`packages/shared`, `apps/api`, `apps/web`, `services/ai`, `infra/sql`).
