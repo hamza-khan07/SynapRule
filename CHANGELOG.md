@@ -2,6 +2,16 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.2.2-ai-parse] - 2026-12-05
+
+### Added (`services/ai` — Document Parsing Endpoint)
+- `services/ai/app/services/parser.py`: Implemented `validate_file_type`, `_extract_pdf_lines` (`PyMuPDF`), `_extract_docx_lines` (`python-docx`, iterating paragraphs and tables in body order), `_match_section_line`, `_split_heading_and_body`, `split_into_clauses`, and `parse_document_bytes` to split policy documents into ordered clause chunks preserving `section_no`, `heading`, `body`, and `order` (`1`, `1.2`, `3.4.1`, `Section X.Y` hierarchy while guarding numeric body phrases and stripping page footers).
+- `services/ai/app/routers/parse.py`: Added `POST /parse` accepting `.pdf` and `.docx` multipart uploads streamed up to `MAX_UPLOAD_BYTES` (default 50 MB), returning HTTP `415` on unsupported file types, `413` on oversized uploads, and `422` on empty, corrupt, or textless files.
+- `services/ai/app/schemas.py` & `services/ai/app/config.py`: Added `DocumentKind`, `ParsedClause`, `ParseResponse`, and `MAX_UPLOAD_BYTES` (`50 * 1024 * 1024`).
+- `services/ai/pyproject.toml`: Added `python-multipart` and constrained `pymupdf>=1.25.0,<1.26.0`.
+- `services/ai/tests/fixtures/` & `services/ai/tests/test_parse.py`: Added synthetic fixtures (`sample_policy.docx`, `sample_policy.pdf`, `invalid_sample.txt`) and 6 API/unit tests covering hierarchical numbering, unsupported file rejection, spoofed/corrupt/empty handling, and 50 MB size limit enforcement.
+- `docs/PROGRESS.md`: Marked `FR-1.2` as `Tested`, `FR-1.1` as `In progress`, and recorded Phase 0 `POST /parse` completion.
+
 ## [0.2.1-ai-embed] - 2026-12-05
 ### Added
 - Implemented `services/ai` embedding service and `POST /embed` endpoint on branch `hamza/ai-service`:

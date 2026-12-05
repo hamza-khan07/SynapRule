@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 InputType = Literal["query", "passage"]
+DocumentKind = Literal["pdf", "docx"]
 
 
 class HealthResponse(BaseModel):
@@ -43,4 +44,23 @@ class EmbedResponse(BaseModel):
     count: int
 
 
-# TODO(FR-1.1/FR-1.2/FR-1.4): Add Pydantic models for /parse and /retrieve.
+class ParsedClause(BaseModel):
+    """Single clause-level chunk extracted from an uploaded policy document."""
+
+    section_no: str
+    heading: str
+    body: str
+    order: int = Field(ge=1)
+
+
+class ParseResponse(BaseModel):
+    """Response payload returned by POST /parse."""
+
+    filename: str
+    content_type: DocumentKind
+    page_count: int = Field(ge=1)
+    clause_count: int = Field(ge=0)
+    clauses: list[ParsedClause]
+
+
+# TODO(FR-1.3/FR-1.4): Add Pydantic models for /retrieve.

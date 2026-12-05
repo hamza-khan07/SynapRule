@@ -8,6 +8,7 @@
 - **SRDS Alignment & Formatting ([`SynapRule-FinalSRDs.pdf`](srds/SynapRule-FinalSRDs.pdf) / [`SynapeRule-FinalSRDS.docx`](srds/SynapeRule-FinalSRDS.docx))**: Done (updated Node.js 22 LTS, 384-dim `intfloat/multilingual-e5-small` + generated `tsvector` `'simple'`, direct `tenant_id` + `FORCE ROW LEVEL SECURITY` / `app_user` / `auth_lookup_user` / `'platform'` system tenant, `ledger_entry` `(tenant_id, seq)` + `pg_advisory_xact_lock` + `ledger_checkpoint.up_to_seq`, `AIGovernance` hosting `LLMProvider` adapters, `/api/v1` endpoints, 34 updated diagrams/figures, and document formatting).
 - **AI Service Foundation (`services/ai`, Hamza)**: Tested (`app/config.py` with `pydantic-settings` `EMBEDDING_MODEL`, `EMBEDDING_DIM=384`, `EMBEDDING_BATCH_SIZE=32`; `app/main.py`; `GET /health`; `pyproject.toml` `pytest` + `setuptools` config alongside `ruff.toml`; `tests/test_health.py`).
 - **AI Embeddings Service & `POST /embed` (`services/ai`, Hamza)**: Tested (`app/services/embeddings.py` lazy singleton `SentenceTransformer` for `intfloat/multilingual-e5-small` on CPU with mandatory `"query: "` / `"passage: "` prefixes, L2-normalized 384-dim vectors, and batching; `POST /embed` + `EmbedRequest`/`EmbedResponse`; mocked unit/API tests in `tests/test_embeddings.py`; `ruff` + `pytest` passing).
+- **AI Document Parsing Service & `POST /parse` (`services/ai`, Hamza)**: Tested (`app/services/parser.py` + `app/routers/parse.py` accepting `.pdf` via PyMuPDF and `.docx` via `python-docx` up to 50 MB `MAX_UPLOAD_BYTES`; rejects unsupported types with HTTP 415, oversized files with HTTP 413, and empty/corrupt/textless documents with HTTP 422; extracts ordered `ParsedClause` items preserving `section_no`, `heading`, `body`, and `order` for `1`/`1.2`/`3.4.1` hierarchy; synthetic PDF/DOCX/TXT fixtures + unit/API tests in `tests/test_parse.py`; `ruff` + `pytest` passing).
 
 ---
 
@@ -19,8 +20,8 @@
 | FR-C.2 | Common | Lock account for 15 min after 5 consecutive failed logins | Zain | Not started |
 | FR-C.3 | Common | Role & tenant RBAC authorization + role-filtered menus | Zain | Not started |
 | FR-C.7 | Common | Record security/compliance actions in tamper-evident ledger | Zain | Not started |
-| FR-1.1 | M1 | Upload PDF/DOCX policy docs (<= 50 MB) into Policy Pack | Zain / Hamza | Not started |
-| FR-1.2 | M1 | Structure-aware clause parsing preserving section numbers/headings | Hamza | Not started |
+| FR-1.1 | M1 | Upload PDF/DOCX policy docs (<= 50 MB) into Policy Pack | Zain / Hamza | In progress |
+| FR-1.2 | M1 | Structure-aware clause parsing preserving section numbers/headings | Hamza | Tested |
 | FR-1.3 | M1 | Index clauses with generated `tsvector` (`'simple'`) + 384-dim `multilingual-e5-small` embeddings (`pgvector`) | Hamza | In progress |
 | FR-1.4 | M1 | Hybrid search (`tsvector` + `pgvector` cosine) + cross-encoder re-ranking returning top-k clauses | Hamza | Not started |
 | FR-1.5 | M1 | Urdu / Roman-Urdu queries retrieving English clauses | Hamza | Not started |
