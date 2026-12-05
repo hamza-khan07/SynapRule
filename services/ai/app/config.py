@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     APP_VERSION: str = "0.1.0"
     EMBEDDING_MODEL: str = "intfloat/multilingual-e5-small"
     EMBEDDING_DIM: int = Field(default=384, gt=0)
+    EMBEDDING_BATCH_SIZE: int = Field(default=32, gt=0, le=256)
 
     @field_validator("EMBEDDING_MODEL")
     @classmethod

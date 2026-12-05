@@ -2,6 +2,14 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.2.1-ai-embed] - 2026-12-05
+### Added
+- Implemented `services/ai` embedding service and `POST /embed` endpoint on branch `hamza/ai-service`:
+  - Added configurable `EMBEDDING_BATCH_SIZE` (`32` default) in [`services/ai/app/config.py`](services/ai/app/config.py).
+  - Implemented `EmbeddingService`, `get_embedding_service`, `reset_embedding_service`, `format_prefixed_texts`, and thread-safe lazy CPU singleton loading for `intfloat/multilingual-e5-small` with mandatory `"query: "` / `"passage: "` prefixes, batch chunking, dimension checks, and L2-normalized 384-dim output in [`services/ai/app/services/embeddings.py`](services/ai/app/services/embeddings.py).
+  - Added `EmbedRequest` (`texts[]`, `input_type: "query" | "passage"`) and `EmbedResponse` in [`services/ai/app/schemas.py`](services/ai/app/schemas.py), implemented `POST /embed` in [`services/ai/app/routers/embed.py`](services/ai/app/routers/embed.py), and registered it in [`services/ai/app/main.py`](services/ai/app/main.py).
+  - Added 6 mocked unit and endpoint tests in [`services/ai/tests/test_embeddings.py`](services/ai/tests/test_embeddings.py); verified `ruff check .`, `ruff format --check .` (`14 files already formatted`), and `pytest -v` (`9 passed` across `test_embeddings.py` and `test_health.py`).
+
 ## [0.2.0-ai-health] - 2026-12-05
 ### Added
 - Implemented Python AI microservice (`services/ai`) base configuration and health endpoint on branch `hamza/ai-service`:
