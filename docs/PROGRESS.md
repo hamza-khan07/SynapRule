@@ -6,6 +6,7 @@
 ## Phase 0 Setup Status
 - **Monorepo & Folder Structure Scaffold**: Done (config files, Docker setup, module folders, docs created; implementation code pending).
 - **SRDS Alignment & Formatting ([`SynapRule-FinalSRDs.pdf`](srds/SynapRule-FinalSRDs.pdf) / [`SynapeRule-FinalSRDS.docx`](srds/SynapeRule-FinalSRDS.docx))**: Done (updated Node.js 22 LTS, 384-dim `intfloat/multilingual-e5-small` + generated `tsvector` `'simple'`, direct `tenant_id` + `FORCE ROW LEVEL SECURITY` / `app_user` / `auth_lookup_user` / `'platform'` system tenant, `ledger_entry` `(tenant_id, seq)` + `pg_advisory_xact_lock` + `ledger_checkpoint.up_to_seq`, `AIGovernance` hosting `LLMProvider` adapters, `/api/v1` endpoints, 34 updated diagrams/figures, and document formatting).
+- **AI Service Foundation (`services/ai`, Hamza)**: Tested (`app/config.py` with `pydantic-settings` `EMBEDDING_MODEL` & `EMBEDDING_DIM=384`, `app/main.py` FastAPI app & router registration, `GET /health` with `app/schemas.py` `HealthResponse`, `pyproject.toml` `pytest` + `setuptools` config alongside `ruff.toml`, and `tests/test_health.py` verified via `ruff` and `pytest`).
 
 ---
 
