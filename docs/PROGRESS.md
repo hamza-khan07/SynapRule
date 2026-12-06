@@ -9,6 +9,7 @@
 - **Shared Package (`packages/shared`)**: Tested (implemented SRDS enums, Zod DTO schemas, typed `DomainEvent` contracts + ledger mapping, and thin `json-logic-js` wrapper with 17 Vitest unit tests passing).
 - **Database Schema, RLS & SQL Migration (`apps/api/prisma`, `infra/sql`)**: Tested (implemented all 21 demo entities in `schema.prisma`, `infra/sql` `pgvector` + `migrator`/`app_user` init, and `20261206000000_init_phase0_schema` migration with 19 `FORCE ROW LEVEL SECURITY` policies, generated `tsvector('simple')` + GIN/HNSW indexes, append-only `ledger_entry` trigger, and `auth_lookup_user`; verified via `prisma validate`, `prisma generate`, `prisma migrate deploy`, rolled-back `psql` checks, and Vitest RLS integration test; `docker compose` verification pending local Docker installation).
 - **Core API Foundation (`apps/api`)**: Tested (implemented Zod env validation, `AppError` hierarchy + sanitized error middleware with `X-Request-Id`, `GET /api/v1/health`, `DomainEventBus`, and `createTenantPrismaClient` / `withTenantTransaction` setting `app.current_tenant` in a transaction; verified with 9 unit tests and 3 PostgreSQL RLS integration tests).
+- **Database Seed (`apps/api/prisma/seed.ts`)**: Tested (idempotent seed for global roles, `'platform'` system tenant + Super Admin, Demo Bank users, and Demo Law Firm users using `SEED_*` env vars and bcrypt cost `12`; verified by running `pnpm db:seed` twice against Neon PostgreSQL).
 
 ---
 

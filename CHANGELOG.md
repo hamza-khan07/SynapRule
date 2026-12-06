@@ -2,6 +2,14 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.7-seed] - 2026-12-06
+### Added
+- Implemented idempotent database seed script in [`apps/api/prisma/seed.ts`](apps/api/prisma/seed.ts):
+  - Upserts all 7 global `RoleName` records, `'platform'` system tenant + Platform Super Admin, Demo Bank (`admin`, `compliance officer`, `agent`, `manager`, `auditor` + `Branch Operations` team), and Demo Law Firm (`admin`, `agent` + `Client Onboarding` team).
+  - Reads all passwords exclusively from `SEED_*` environment variables and hashes with `bcryptjs` cost `12` (`SEED_BCRYPT_COST = 12`).
+- Added unit tests for seed configuration and env password validation in [`apps/api/tests/unit/seed.test.ts`](apps/api/tests/unit/seed.test.ts).
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) with Phase 0 database seed status.
+
 ## [0.1.6-api-foundation] - 2026-12-06
 ### Added
 - Implemented `apps/api` Phase 0 core foundation:
