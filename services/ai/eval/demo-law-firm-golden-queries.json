@@ -1,0 +1,313 @@
+{
+  "schema_version": "1.0",
+  "policy_pack": "demo-law-firm",
+  "tenant_name": "Demo Law Firm",
+  "srds_reference": "SRDS 2.2.1",
+  "source_documents": [
+    "services/ai/tests/fixtures/policy-packs/demo-law-firm/demo-law-firm-conflict-of-interest-policy.docx",
+    "services/ai/tests/fixtures/policy-packs/demo-law-firm/demo-law-firm-conflict-of-interest-policy.pdf"
+  ],
+  "query_count": 30,
+  "queries": [
+    {
+      "id": "DL-Q01",
+      "category": "governance",
+      "queries": {
+        "en": "Who at Demo Law Firm is bound by the Conflict-of-Interest Policy Pack?",
+        "ur": "ڈیمو لا فرم میں کن قانونی عہدیداروں اور عملے پر مفادات کے ٹکراؤ کی یہ پالیسی لاگو ہوتی ہے؟",
+        "roman_ur": "Demo Law Firm mein kin logon aur legal roles par conflict-of-interest policy laagu hoti hai?"
+      },
+      "expected_section_nos": ["1.1"]
+    },
+    {
+      "id": "DL-Q02",
+      "category": "ai_governance",
+      "queries": {
+        "en": "Can an associate or SynapRule AI score finalize a conflict-of-interest waiver without partner review?",
+        "ur": "کیا کوئی ایسوسی ایٹ یا SynapRule AI اسکور پارٹنر کی منظوری کے بغیر مفادات کے ٹکراؤ کی چھوٹ (waiver) حتمی قرار دے سکتا ہے؟",
+        "roman_ur": "Kya koi associate ya SynapRule AI score partner review ke baghair conflict waiver final kar sakta hai?"
+      },
+      "expected_section_nos": ["1.1", "1.2"]
+    },
+    {
+      "id": "DL-Q03",
+      "category": "governance",
+      "queries": {
+        "en": "Which committee oversees intake conflict resolution, ethical screens, and matter declinations?",
+        "ur": "انٹیک مفادات کے ٹکراؤ، ایتھیکل اسکرین منظوری اور مقدمات سے معذرت کی نگرانی کون سی کمیٹی کرتی ہے؟",
+        "roman_ur": "Intake conflict resolution, ethical screens aur matter declinations ki nigrani kaun si committee karti hai?"
+      },
+      "expected_section_nos": ["1.2"]
+    },
+    {
+      "id": "DL-Q04",
+      "category": "pre_intake",
+      "queries": {
+        "en": "When must an intake lawyer perform a firm-wide conflict search?",
+        "ur": "انٹیک وکیل کو فرم کی سطح پر مفادات کے ٹکراؤ کی جانچ کب مکمل کرنا لازمی ہے؟",
+        "roman_ur": "Intake lawyer ko poore firm mein conflict search kab complete karna zaroori hai?"
+      },
+      "expected_section_nos": ["2.1"]
+    },
+    {
+      "id": "DL-Q05",
+      "category": "pre_intake",
+      "queries": {
+        "en": "Which categories of records and parties must be included in a firm-wide conflict search?",
+        "ur": "فرم کی سطح پر کنفلکٹ سرچ میں کن مقدمات، فریقین اور متعلقہ افراد کو شامل کرنا ضروری ہے؟",
+        "roman_ur": "Firm-wide conflict search mein kaun se files, adverse parties aur affiliates check karna zaroori hota hai?"
+      },
+      "expected_section_nos": ["2.1"]
+    },
+    {
+      "id": "DL-Q06",
+      "category": "pre_intake_data",
+      "queries": {
+        "en": "What client and corporate affiliate details are mandatory in a pre-intake conflict check submission?",
+        "ur": "پری انٹیک کنفلکٹ چیک فارم میں کلائنٹ اور کارپوریٹ ذیلی اداروں کی کون سی تفصیلات درج کرنا لازمی ہے؟",
+        "roman_ur": "Pre-intake conflict check entry mein client aur corporate parent/subsidiary ki kaun si details daalna zaroori hai?"
+      },
+      "expected_section_nos": ["2.1.1"]
+    },
+    {
+      "id": "DL-Q07",
+      "category": "direct_adversity",
+      "queries": {
+        "en": "May Demo Law Firm take on a new client whose interests are directly adverse to an active current client?",
+        "ur": "کیا ڈیمو لا فرم کسی ایسے نئے کلائنٹ کا کیس لے سکتی ہے جس کے مفادات موجودہ کلائنٹ کے براہِ راست مخالف ہوں؟",
+        "roman_ur": "Kya Demo Law Firm aisa naya client le sakti hai jis ka maamla mojooda client ke directly khilaf ho?"
+      },
+      "expected_section_nos": ["2.2"]
+    },
+    {
+      "id": "DL-Q08",
+      "category": "direct_adversity",
+      "queries": {
+        "en": "Does direct adversity prohibition apply even when the new dispute is unrelated to the existing client's matter?",
+        "ur": "کیا براہِ راست مخالفت کی ممانعت اس وقت بھی لاگو ہوتی ہے جب نیا مقدمہ موجودہ کلائنٹ کے معاملے سے غیر متعلق ہو؟",
+        "roman_ur": "Kya direct adversity ki pabandi tab bhi laagu hoti hai jab naya case mojooda client ke maamle se mukhtalif ho?"
+      },
+      "expected_section_nos": ["2.2"]
+    },
+    {
+      "id": "DL-Q09",
+      "category": "former_clients",
+      "queries": {
+        "en": "When must lawyers decline a matter adverse to a former client?",
+        "ur": "وکلا کو سابقہ کلائنٹ کے خلاف نیا مقدمہ لینے سے کب انکار کرنا ضروری ہے؟",
+        "roman_ur": "Lawyers ko former client ke khilaf naya case lene se kab inkaar karna zaroori hota hai?"
+      },
+      "expected_section_nos": ["3.1"]
+    },
+    {
+      "id": "DL-Q10",
+      "category": "former_clients",
+      "queries": {
+        "en": "What if confidential information from a former client could hurt that client in a new engagement?",
+        "ur": "اگر سابقہ کلائنٹ سے حاصل کردہ خفیہ معلومات نئے معاملے میں اسے نقصان پہنچا سکتی ہوں تو کیا اصول ہے؟",
+        "roman_ur": "Agar purane client ki confidential information naye case mein usay nuqsan de sakti ho to kya rule hai?"
+      },
+      "expected_section_nos": ["3.1"]
+    },
+    {
+      "id": "DL-Q11",
+      "category": "lateral_hires",
+      "queries": {
+        "en": "How many business days does a new lateral hire or trainee have to submit a prior-matter conflict schedule?",
+        "ur": "دوسری فرم سے آنے والے نئے وکیل یا ٹرینی کو کتنے کاروباری دنوں میں سابقہ مقدمات کی کنفلکٹ فہرست جمع کرانا ہوگی؟",
+        "roman_ur": "Naye lateral lawyer ya trainee ko kitne business days mein apni pichli firm ke matters ki conflict list deni hoti hai?"
+      },
+      "expected_section_nos": ["3.1.1"]
+    },
+    {
+      "id": "DL-Q12",
+      "category": "lateral_hires",
+      "queries": {
+        "en": "Can a newly hired attorney access live client document repositories before filing their conflict disclosure?",
+        "ur": "کیا نیا آنے والا وکیل کنفلکٹ ڈسکلوژر جمع کرانے سے پہلے لائیو کلائنٹ دستاویزات تک رسائی حاصل کر سکتا ہے؟",
+        "roman_ur": "Kya naya hire kiya gaya attorney conflict disclosure submit karne se pehle live client documents khol sakta hai?"
+      },
+      "expected_section_nos": ["3.1.1"]
+    },
+    {
+      "id": "DL-Q13",
+      "category": "personal_conflicts",
+      "queries": {
+        "en": "Must staff disclose shareholdings, board positions, or family ties to opposing parties or judges?",
+        "ur": "کیا وکلا اور پیرا لیگلز کو مخالف فریق یا جج کے ساتھ شیئر ہولڈنگ، ڈائریکٹرشپ یا خاندانی تعلق ظاہر کرنا لازم ہے؟",
+        "roman_ur": "Kya attorneys aur paralegals ko opposing party ya judge ke saath shareholding, board role ya family rishtedari batana laazmi hai?"
+      },
+      "expected_section_nos": ["3.2"]
+    },
+    {
+      "id": "DL-Q14",
+      "category": "informed_consent",
+      "queries": {
+        "en": "What steps are required before proceeding with a legally waivable conflict of interest?",
+        "ur": "قانونی طور پر قابلِ معافی مفادات کے ٹکراؤ کی صورت میں آگے بڑھنے سے پہلے کون سے اقدامات ضروری ہیں؟",
+        "roman_ur": "Agar koi conflict waivable ho to case aage barhane se pehle kaun se steps aur consent zaroori hote hain?"
+      },
+      "expected_section_nos": ["4.1"]
+    },
+    {
+      "id": "DL-Q15",
+      "category": "informed_consent",
+      "queries": {
+        "en": "Who must countersign informed consent letters before Demo Law Firm enters an appearance?",
+        "ur": "عدالت میں پیشی سے پہلے باخبر رضامندی (informed consent) کے خطوط پر کن فریقین کے دستخط ضروری ہیں؟",
+        "roman_ur": "Court mein appearance se pehle informed consent letters par kin parties ke signatures zaroori hote hain?"
+      },
+      "expected_section_nos": ["4.1"]
+    },
+    {
+      "id": "DL-Q16",
+      "category": "unwaivable_conflicts",
+      "queries": {
+        "en": "Can the firm represent both opposing sides in the same active lawsuit or arbitration if clients consent?",
+        "ur": "کیا فرم ایک ہی جاری مقدمے یا ثالثی میں دونوں مخالف فریقین کی نمائندگی کر سکتی ہے چاہے کلائنٹس راضی ہوں؟",
+        "roman_ur": "Kya law firm ek hi active lawsuit ya arbitration mein dono mukhalif parties ki wakalat kar sakti hai?"
+      },
+      "expected_section_nos": ["4.1.1"]
+    },
+    {
+      "id": "DL-Q17",
+      "category": "ethical_walls",
+      "queries": {
+        "en": "Within how many hours must IT configure an Ethical Wall after the Ethics Committee approves screening?",
+        "ur": "ایتھکس کمیٹی کی منظوری کے بعد IT کو کتنے گھنٹوں میں ایتھیکل وال (Ethical Wall) نافذ کرنا لازمی ہے؟",
+        "roman_ur": "Ethics Committee ki approval ke baad IT ko kitne ghanton ke andar Ethical Wall setup karna zaroori hai?"
+      },
+      "expected_section_nos": ["4.2"]
+    },
+    {
+      "id": "DL-Q18",
+      "category": "ethical_walls",
+      "queries": {
+        "en": "Which systems and workspaces must an Ethical Wall restrict for screened personnel?",
+        "ur": "ایتھیکل وال کے تحت کن سسٹمز، فائلوں اور مواصلاتی چینلز تک رسائی محدود کی جاتی ہے؟",
+        "roman_ur": "Ethical Wall ke tehat screened staff ke liye kin systems, files aur chat channels ko restrict kiya jata hai?"
+      },
+      "expected_section_nos": ["4.2"]
+    },
+    {
+      "id": "DL-Q19",
+      "category": "ethical_walls_attestation",
+      "queries": {
+        "en": "How often must screened lawyers sign non-involvement attestations under an Ethical Wall?",
+        "ur": "ایتھیکل وال میں شامل عملے کو عدم شمولیت کے تصدیق نامے (attestations) کتنی مدت بعد سائن کرنے ہوتے ہیں؟",
+        "roman_ur": "Active Ethical Wall ke andar screened staff ko kitne arse baad non-involvement attestation sign karni hoti hai?"
+      },
+      "expected_section_nos": ["4.2.1"]
+    },
+    {
+      "id": "DL-Q20",
+      "category": "ethical_walls_attestation",
+      "queries": {
+        "en": "May a walled attorney verbally discuss the isolated case with the handling legal team?",
+        "ur": "کیا ایتھیکل وال کے پابند وکیل متعلقہ کیس پر ہینڈلنگ ٹیم سے زبانی گفتگو کر سکتے ہیں؟",
+        "roman_ur": "Kya walled attorney isolated matter ke baare mein handling team se zabani baat kar sakta hai?"
+      },
+      "expected_section_nos": ["4.2.1"]
+    },
+    {
+      "id": "DL-Q21",
+      "category": "confidentiality_pii",
+      "queries": {
+        "en": "Is it permitted to send unmasked CNICs, IBAN numbers, or sealed exhibits via unencrypted email?",
+        "ur": "کیا غیر خفیہ ای میل یا عام میسجنگ ایپ پر غیر مخفی شناختی کارڈ، IBAN یا سربمہر شواہد بھیجنے کی اجازت ہے؟",
+        "roman_ur": "Kya unencrypted email ya public messaging app par unmasked CNIC, IBAN ya sealed exhibits bhejna allowed hai?"
+      },
+      "expected_section_nos": ["5.1"]
+    },
+    {
+      "id": "DL-Q22",
+      "category": "engagement_letters",
+      "queries": {
+        "en": "What elements must be included in a written engagement letter before billing legal hours?",
+        "ur": "قانونی فیس بل کرنے سے پہلے تحریری انگیجمنٹ لیٹر میں کن نکات کا درج ہونا ضروری ہے؟",
+        "roman_ur": "Legal hours bill karne se pehle written engagement letter mein kya kya details honi chahiye?"
+      },
+      "expected_section_nos": ["5.2"]
+    },
+    {
+      "id": "DL-Q23",
+      "category": "engagement_letters",
+      "queries": {
+        "en": "Can an associate start billing hours on a newly cleared matter before an engagement letter is issued?",
+        "ur": "کیا کلیئر ہونے والے نئے کیس پر انگیجمنٹ لیٹر جاری کیے بغیر بلنگ کے گھنٹے ریکارڈ کیے جا سکتے ہیں؟",
+        "roman_ur": "Kya cleared naye matter par written engagement letter issue kiye baghair billable hours record ho sakte hain?"
+      },
+      "expected_section_nos": ["5.2"]
+    },
+    {
+      "id": "DL-Q24",
+      "category": "trust_accounts",
+      "queries": {
+        "en": "How must advance client retainers and settlement funds be held and separated from firm operating accounts?",
+        "ur": "کلائنٹ کے ایڈوانس ریٹینر اور تصفیے کی رقوم کو فرم کے عام اکاؤنٹس سے کس طرح الگ رکھا جانا چاہیے؟",
+        "roman_ur": "Client ke advance retainers aur settlement funds ko firm ke operating accounts se kaise alag rakhna zaroori hai?"
+      },
+      "expected_section_nos": ["5.3"]
+    },
+    {
+      "id": "DL-Q25",
+      "category": "trust_accounts",
+      "queries": {
+        "en": "When can Demo Law Firm withdraw funds from a client trust escrow account?",
+        "ur": "ڈیمو لا فرم کلائنٹ ٹرسٹ ایسکرو اکاؤنٹ سے رقم کب نکال سکتی ہے؟",
+        "roman_ur": "Demo Law Firm client trust escrow account se paise kab withdraw kar sakti hai?"
+      },
+      "expected_section_nos": ["5.3"]
+    },
+    {
+      "id": "DL-Q26",
+      "category": "overrides",
+      "queries": {
+        "en": "What SLA and review process apply when overriding a high or critical conflict alert?",
+        "ur": "ہائی یا کریٹیکل کنفلکٹ الرٹ کو اوور رائیڈ کرنے پر کون سا ریویو پروسیس اور کتنے وقت کا SLA لاگو ہوتا ہے؟",
+        "roman_ur": "High ya critical conflict alert ko override karne par kaun sa review process aur kitne ghante ka SLA lagta hai?"
+      },
+      "expected_section_nos": ["6.1"]
+    },
+    {
+      "id": "DL-Q27",
+      "category": "overrides",
+      "queries": {
+        "en": "What must a lawyer write when requesting an override of an intake conflict warning?",
+        "ur": "انٹیک کنفلکٹ وارننگ پر استثنا کی درخواست کرتے وقت وکیل کو تحریری طور پر کیا بیان کرنا ہوگا؟",
+        "roman_ur": "Intake conflict warning par override maangte waqt lawyer ko written justification mein kya likhna hota hai?"
+      },
+      "expected_section_nos": ["6.1"]
+    },
+    {
+      "id": "DL-Q28",
+      "category": "retention_audit",
+      "queries": {
+        "en": "How many years must conflict check logs, waivers, and ethics verdicts be archived after matter closure?",
+        "ur": "مقدمہ بند ہونے کے بعد کنفلکٹ لاگز، رضامندی کے خطوط اور ایتھکس فیصلے کم از کم کتنے سال محفوظ رکھے جائیں؟",
+        "roman_ur": "Matter band hone ke baad conflict search logs, consent waivers aur ethics verdicts kam az kam kitne saal archive rakhne hain?"
+      },
+      "expected_section_nos": ["6.2"]
+    },
+    {
+      "id": "DL-Q29",
+      "category": "cross_clause_lateral_wall",
+      "queries": {
+        "en": "A lateral associate worked against our current client at a prior firm. Which screening and Ethical Wall rules apply?",
+        "ur": "ایک نیا آنے والا ایسوسی ایٹ پچھلی فرم میں ہمارے موجودہ کلائنٹ کے خلاف کام کر چکا ہے؛ کون سے اسکریننگ اور ایتھیکل وال قواعد لاگو ہوں گے؟",
+        "roman_ur": "Ek naya lateral associate pichli firm mein hamare client ke khilaf kaam kar chuka hai, kaun se screening aur Ethical Wall rules lagenge?"
+      },
+      "expected_section_nos": ["3.1.1", "4.2", "4.2.1"]
+    },
+    {
+      "id": "DL-Q30",
+      "category": "cross_clause_intake_waiver",
+      "queries": {
+        "en": "Before sending an engagement letter on a potentially waivable conflict, what searches and consents are needed?",
+        "ur": "ممکنہ طور پر قابلِ معافی کنفلکٹ والے کیس میں انگیجمنٹ لیٹر بھیجنے سے پہلے کون سی جانچ اور رضامندی درکار ہے؟",
+        "roman_ur": "Waivable conflict wale case mein engagement letter bhejne se pehle kaun si conflict search aur written consent zaroori hai?"
+      },
+      "expected_section_nos": ["2.1", "4.1", "5.2"]
+    }
+  ]
+}

@@ -3,6 +3,8 @@ from fastapi import FastAPI
 from app.config import get_settings
 from app.routers.embed import router as embed_router
 from app.routers.health import router as health_router
+from app.routers.parse import router as parse_router
+from app.routers.retrieve import router as retrieve_router
 
 
 def create_app() -> FastAPI:
@@ -15,7 +17,8 @@ def create_app() -> FastAPI:
     )
     application.include_router(health_router)
     application.include_router(embed_router)
-    # TODO(FR-1.2/FR-1.4): Register routers for /parse and /retrieve.
+    application.include_router(parse_router)
+    application.include_router(retrieve_router)
     return application
 
 

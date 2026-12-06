@@ -2,6 +2,48 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.2.6-ai-retrieve] - 2026-12-06
+
+### Added (`services/ai` — Hybrid Retrieval & Re-Ranking Endpoint + `ADR-007`)
+- `docs/DECISIONS.md`: Recorded **ADR-007** standardizing on **`BAAI/bge-reranker-v2-m3`** via `sentence_transformers.CrossEncoder` (`device="cpu"`, `trust_remote_code=False`, default `Sigmoid` `[0, 1]` scores aligned with SRDS `Algorithm 2` `sRet`), preserving existing `ADR-006` (Audit Ledger Chaining).
+- `services/ai/app/config.py`: Added configurable retrieval settings (`RERANK_MODEL="BAAI/bge-reranker-v2-m3"`, `RERANK_BATCH_SIZE=16`, `RRF_K=60`, `RERANK_MAX_CANDIDATES=20`, `RETRIEVE_TOP_K=5`, `RETRIEVE_SCORE_THRESHOLD=0.50`).
+- `services/ai/app/schemas.py`: Added `RetrieveCandidate`, `RetrieveRequest`, `RetrievedClause`, and `RetrieveResponse` with validation ensuring each candidate carries at least one `keyword_rank` or `vector_rank`.
+- `services/ai/app/services/retriever.py`: Implemented `reciprocal_rank_fusion` (merging split/duplicate candidate entries per `clause_id` using min rank per modality) and `RetrievalService` with lazy singleton CPU `CrossEncoder` loading, batched scoring, `top_k` ranking, and `FR-5.7` `in_scope` threshold evaluation.
+- `services/ai/app/routers/retrieve.py` & `services/ai/app/main.py`: Added and registered `POST /retrieve`.
+- `services/ai/tests/test_retrieve.py`: Added 5 mocked unit/API tests covering RRF fusion/deduplication, lazy CPU singleton initialization (`trust_remote_code=False`), batching, `top_k` re-ranking, `in_scope` vs out-of-scope thresholds (`FR-5.7`), empty candidate handling, and payload validation.
+- `docs/PROGRESS.md`: Updated Phase 0 status and marked `FR-1.4`, `FR-1.5`, and `FR-5.7` as `In progress`.
+
+## [0.2.5-eval-golden-queries] - 2026-12-06
+
+### Added (`services/ai` — Multilingual Golden Eval Query Sets)
+- `services/ai/eval/demo-bank-golden-queries.json`: Added 30 trilingual (`en`, `ur`, `roman_ur`) evaluation queries (`DB-Q01`–`DB-Q30`, 90 language variants) mapped to `expected_section_nos` covering all 17 clauses (`1.1`–`6.2`) of the **Demo Bank** AML/KYC Policy Pack.
+- `services/ai/eval/demo-law-firm-golden-queries.json`: Added 30 trilingual (`en`, `ur`, `roman_ur`) evaluation queries (`DL-Q01`–`DL-Q30`, 90 language variants) mapped to `expected_section_nos` covering all 17 clauses (`1.1`–`6.2`) of the **Demo Law Firm** Conflict-of-Interest Policy Pack.
+- `services/ai/tests/test_eval_dataset.py`: Added schema, Urdu/Latin script, 100% policy clause coverage, referential integrity (against `POST /parse`), and zero-PII validation tests for both golden query datasets.
+- `docs/PROGRESS.md`: Recorded multilingual golden eval query sets under Phase 0 Setup Status.
+
+## [0.2.4-fixture-wrap] - 2026-12-06
+
+### Fixed (`services/ai` — PDF Fixture Typography)
+- `services/ai/tests/fixtures/sample_policy.pdf`: Wrapped clause `3.4.1` on page 2 within 72pt horizontal margins (`max_x1 = 500.5pt <= 595.0pt`) with bold section headings so the PDF renders without right-edge clipping in viewers while preserving identical parsed clauses.
+
+## [0.2.3-policy-packs] - 2026-12-06
+
+### Added (`services/ai` — Synthetic Demo Policy Packs)
+- `services/ai/tests/fixtures/policy-packs/demo-bank/demo-bank-aml-kyc-policy.{docx,pdf}`: Created synthetic (no real PII, SRDS Section 2.2.1) Banking AML/KYC policy pack for **Demo Bank** across 6 top-level sections and 17 hierarchical clauses (`1.1`–`6.2`) covering KYC/CNIC format (`#####-#######-#`), PII masking, beneficial ownership (`25 percent`), PEP/EDD (`48 hours`), `PKR 500,000` source-of-funds, `PKR 2,000,000` CTR limits, structuring, tipping-off prohibition, multilingual disclosures, and human MLRO/Compliance Officer final verdicts.
+- `services/ai/tests/fixtures/policy-packs/demo-law-firm/demo-law-firm-conflict-of-interest-policy.{docx,pdf}`: Created synthetic (no real PII, SRDS Section 2.2.1) Legal Conflict-of-Interest policy pack for **Demo Law Firm** across 6 top-level sections and 17 hierarchical clauses (`1.1`–`6.2`) covering pre-intake searches, direct adversity, former client matters, lateral hire screening (`5 business days`), unwaivable litigation conflicts, Ethical Walls (`24 hours`), unmasked PII/privilege protection, retainer escrow segregation, and Ethics Partner oversight (`7 years` retention).
+- `services/ai/tests/test_policy_packs.py`: Added 6 parameterized tests verifying HTTP 200 parsing via `POST /parse`, exact hierarchical clause numbering (`1.1`–`6.2`), DOCX/PDF structural parity across all 17 clauses per pack, and zero real PII patterns (`SF-08`/`SE-05`).
+- `docs/PROGRESS.md`: Recorded synthetic Policy Packs completion and test status under Phase 0 Setup Status.
+
+## [0.2.2-ai-parse] - 2026-12-05
+
+### Added (`services/ai` — Document Parsing Endpoint)
+- `services/ai/app/services/parser.py`: Implemented `validate_file_type`, `_extract_pdf_lines` (`PyMuPDF`), `_extract_docx_lines` (`python-docx`, iterating paragraphs and tables in body order), `_match_section_line`, `_split_heading_and_body`, `split_into_clauses`, and `parse_document_bytes` to split policy documents into ordered clause chunks preserving `section_no`, `heading`, `body`, and `order` (`1`, `1.2`, `3.4.1`, `Section X.Y` hierarchy while guarding numeric body phrases and stripping page footers).
+- `services/ai/app/routers/parse.py`: Added `POST /parse` accepting `.pdf` and `.docx` multipart uploads streamed up to `MAX_UPLOAD_BYTES` (default 50 MB), returning HTTP `415` on unsupported file types, `413` on oversized uploads, and `422` on empty, corrupt, or textless files.
+- `services/ai/app/schemas.py` & `services/ai/app/config.py`: Added `DocumentKind`, `ParsedClause`, `ParseResponse`, and `MAX_UPLOAD_BYTES` (`50 * 1024 * 1024`).
+- `services/ai/pyproject.toml`: Added `python-multipart` and constrained `pymupdf>=1.25.0,<1.26.0`.
+- `services/ai/tests/fixtures/` & `services/ai/tests/test_parse.py`: Added synthetic fixtures (`sample_policy.docx`, `sample_policy.pdf`, `invalid_sample.txt`) and 6 API/unit tests covering hierarchical numbering, unsupported file rejection, spoofed/corrupt/empty handling, and 50 MB size limit enforcement.
+- `docs/PROGRESS.md`: Marked `FR-1.2` as `Tested`, `FR-1.1` as `In progress`, and recorded Phase 0 `POST /parse` completion.
+
 ## [0.2.1-ai-embed] - 2026-12-05
 ### Added
 - Implemented `services/ai` embedding service and `POST /embed` endpoint on branch `hamza/ai-service`:

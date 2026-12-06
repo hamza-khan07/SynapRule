@@ -1,0 +1,313 @@
+{
+  "schema_version": "1.0",
+  "policy_pack": "demo-bank",
+  "tenant_name": "Demo Bank",
+  "srds_reference": "SRDS 2.2.1",
+  "source_documents": [
+    "services/ai/tests/fixtures/policy-packs/demo-bank/demo-bank-aml-kyc-policy.docx",
+    "services/ai/tests/fixtures/policy-packs/demo-bank/demo-bank-aml-kyc-policy.pdf"
+  ],
+  "query_count": 30,
+  "queries": [
+    {
+      "id": "DB-Q01",
+      "category": "governance",
+      "queries": {
+        "en": "Which departments and staff roles at Demo Bank must follow this AML/KYC policy?",
+        "ur": "ڈیمو بینک میں کون سے شعبے اور عملے کے ارکان اس AML/KYC پالیسی کی پابندی کے پابند ہیں؟",
+        "roman_ur": "Demo Bank mein kaun se departments aur staff roles is AML/KYC policy ko follow karne ke paband hain?"
+      },
+      "expected_section_nos": ["1.1"]
+    },
+    {
+      "id": "DB-Q02",
+      "category": "ai_governance",
+      "queries": {
+        "en": "Can SynapRule AI make a final decision to approve or reject a flagged customer file?",
+        "ur": "کیا SynapRule AI کسی مشکوک کسٹمر فائل کو منظور یا مسترد کرنے کا حتمی فیصلہ خود کر سکتا ہے؟",
+        "roman_ur": "Kya SynapRule AI kisi flagged customer file ko approve ya reject karne ka final faisla khud kar sakta hai?"
+      },
+      "expected_section_nos": ["1.2", "6.1"]
+    },
+    {
+      "id": "DB-Q03",
+      "category": "governance",
+      "queries": {
+        "en": "Who holds exclusive authority for regulatory AML disclosures and high-risk exceptions?",
+        "ur": "ریگولیٹری AML رپورٹس اور ہائی رسک استثنا کی منظوری کا خصوصی اختیار کس کے پاس ہے؟",
+        "roman_ur": "Regulatory AML disclosures aur high-risk exceptions approve karne ka ikhtiyar kis ke paas hota hai?"
+      },
+      "expected_section_nos": ["1.2"]
+    },
+    {
+      "id": "DB-Q04",
+      "category": "kyc",
+      "queries": {
+        "en": "What CNIC format and customer details are required before activating a new retail account?",
+        "ur": "نیا ریٹیل اکاؤنٹ فعال کرنے سے پہلے شناختی کارڈ کا کون سا فارمیٹ اور کسٹمر کی کن تفصیلات کی ضرورت ہے؟",
+        "roman_ur": "Naya retail account active karne se pehle CNIC ka kaun sa format aur customer ki kaun si details chahiye hoti hain?"
+      },
+      "expected_section_nos": ["2.1"]
+    },
+    {
+      "id": "DB-Q05",
+      "category": "kyc",
+      "queries": {
+        "en": "Is an unexpired government ID mandatory for personal deposit account opening?",
+        "ur": "کیا ذاتی ڈپازٹ اکاؤنٹ کھولنے کے لیے غیر زائد المیعاد سرکاری شناختی دستاویز کی تصدیق لازمی ہے؟",
+        "roman_ur": "Kya personal deposit account kholne ke liye valid non-expired government ID verify karna zaroori hai?"
+      },
+      "expected_section_nos": ["2.1"]
+    },
+    {
+      "id": "DB-Q06",
+      "category": "pii_protection",
+      "queries": {
+        "en": "Can branch staff send a customer's unmasked CNIC or IBAN in email or chat notes?",
+        "ur": "کیا برانچ کا عملہ کسٹمر کا غیر مخفی شناختی کارڈ نمبر یا IBAN ای میل یا چیٹ نوٹس میں بھیج سکتا ہے؟",
+        "roman_ur": "Kya branch staff customer ka unmasked CNIC ya IBAN email ya chat notes mein bhej sakta hai?"
+      },
+      "expected_section_nos": ["2.1.1"]
+    },
+    {
+      "id": "DB-Q07",
+      "category": "pii_protection",
+      "queries": {
+        "en": "How should CNIC and PK IBAN identifiers appear inside audit logs and coaching queries?",
+        "ur": "آڈٹ لاگز اور کوچنگ سوالات کے اندر شناختی کارڈ اور PK IBAN نمبرز کس طرح درج ہونے چاہئیں؟",
+        "roman_ur": "Audit logs aur coaching queries ke andar CNIC aur PK IBAN kis masked format mein likhne chahiye?"
+      },
+      "expected_section_nos": ["2.1.1"]
+    },
+    {
+      "id": "DB-Q08",
+      "category": "beneficial_ownership",
+      "queries": {
+        "en": "What ownership percentage triggers beneficial owner identification for a corporate account?",
+        "ur": "کارپوریٹ اکاؤنٹ میں کتنے فیصد ملکیت پر حقیقی مالک (beneficial owner) کی شناخت لازم ہوتی ہے؟",
+        "roman_ur": "Corporate account mein kitne percent ownership par beneficial owner ki pehchan karna zaroori hota hai?"
+      },
+      "expected_section_nos": ["2.2"]
+    },
+    {
+      "id": "DB-Q09",
+      "category": "beneficial_ownership",
+      "queries": {
+        "en": "Which corporate documents must be attached before activating a business or trust account?",
+        "ur": "بزنس یا ٹرسٹ اکاؤنٹ فعال کرنے سے پہلے کون سی دستاویزات منسلک کرنا ضروری ہے؟",
+        "roman_ur": "Business ya trust account activate karne se pehle kaun se documents attach karna laazmi hai?"
+      },
+      "expected_section_nos": ["2.2"]
+    },
+    {
+      "id": "DB-Q10",
+      "category": "prohibited_entities",
+      "queries": {
+        "en": "Are shell banks, bearer-share companies, or unregistered charities allowed to open accounts?",
+        "ur": "کیا شیل بینکس، بیئرر شیئر کمپنیاں یا غیر رجسٹرڈ خیراتی ادارے ڈیمو بینک میں اکاؤنٹ کھول سکتے ہیں؟",
+        "roman_ur": "Kya shell banks, bearer-share companies ya unregistered charities Demo Bank mein account khol sakti hain?"
+      },
+      "expected_section_nos": ["2.2.1"]
+    },
+    {
+      "id": "DB-Q11",
+      "category": "pep_screening",
+      "queries": {
+        "en": "Who must be screened against PEP and sanctions watchlists during onboarding?",
+        "ur": "آن بورڈنگ کے دوران کن افراد کی PEP اور پابندیوں کی فہرستوں کے خلاف اسکریننگ ضروری ہے؟",
+        "roman_ur": "Onboarding ke waqt kin logon ki PEP aur sanctions watchlists par screening karna zaroori hai?"
+      },
+      "expected_section_nos": ["3.1"]
+    },
+    {
+      "id": "DB-Q12",
+      "category": "pep_screening",
+      "queries": {
+        "en": "When must PEP screening be repeated after an account is already open?",
+        "ur": "اکاؤنٹ کھلنے کے بعد PEP اسکریننگ دوبارہ کب کرنا ضروری ہوتی ہے؟",
+        "roman_ur": "Account khulne ke baad PEP screening dobara kab karni hoti hai?"
+      },
+      "expected_section_nos": ["3.1"]
+    },
+    {
+      "id": "DB-Q13",
+      "category": "edd_pep",
+      "queries": {
+        "en": "What approvals and deadline apply when onboarding a Politically Exposed Person or close associate?",
+        "ur": "سیاسی طور پر اہم شخصیت (PEP) یا ان کے قریبی ساتھی کے اکاؤنٹ کے لیے کن عہدیداروں کی منظوری اور کتنی مہلت مقرر ہے؟",
+        "roman_ur": "PEP ya us ke close associate ka account kholne ke liye kis ki approval aur kitne ghanton ki deadline hoti hai?"
+      },
+      "expected_section_nos": ["3.1.1"]
+    },
+    {
+      "id": "DB-Q14",
+      "category": "edd_pep",
+      "queries": {
+        "en": "Does a domestic PEP family member need Enhanced Due Diligence and source of wealth checks?",
+        "ur": "کیا ملکی PEP کے خاندان کے فرد کے لیے بھی Enhanced Due Diligence اور ذرائع دولت کی جانچ لازمی ہے؟",
+        "roman_ur": "Kya domestic PEP ke family member ke liye bhi Enhanced Due Diligence aur source of wealth check zaroori hai?"
+      },
+      "expected_section_nos": ["3.1.1"]
+    },
+    {
+      "id": "DB-Q15",
+      "category": "high_risk_sectors",
+      "queries": {
+        "en": "What ongoing review applies to cash-intensive businesses, remittance brokers, or precious metals dealers?",
+        "ur": "نقد لین دین والے کاروباروں، ترسیلاتِ زر کے بروکرز یا قیمتی دھاتوں کے ڈیلرز کے لیے کون سا جائزہ لازمی ہے؟",
+        "roman_ur": "Cash-intensive businesses, remittance brokers ya gold dealers ke accounts ki kitni muddat baad review hoti hai?"
+      },
+      "expected_section_nos": ["3.2"]
+    },
+    {
+      "id": "DB-Q16",
+      "category": "thresholds_sof",
+      "queries": {
+        "en": "At what PKR deposit amount must staff verify source-of-funds documents before settlement?",
+        "ur": "کتنی رقم جمع کرانے پر رقم کی تکمیل سے پہلے ذریعہ آمدن (source of funds) کے ثبوت کی تصدیق لازم ہے؟",
+        "roman_ur": "Kitne PKR deposit par settlement se pehle source of funds ke documents check karna zaroori hota hai?"
+      },
+      "expected_section_nos": ["4.1"]
+    },
+    {
+      "id": "DB-Q17",
+      "category": "thresholds_sof",
+      "queries": {
+        "en": "What documents count as valid proof of source of funds for a deposit of PKR 500,000 or more?",
+        "ur": "پانچ لاکھ روپے یا اس سے زائد رقم جمع کرانے پر ذریعہ آمدن کے کون سے دستاویزی ثبوت قابلِ قبول ہیں؟",
+        "roman_ur": "5 lakh PKR ya us se zyada jama karane par source of funds ke kaun se documents valid maane jate hain?"
+      },
+      "expected_section_nos": ["4.1"]
+    },
+    {
+      "id": "DB-Q18",
+      "category": "thresholds_ctr",
+      "queries": {
+        "en": "When does cumulative daily cash activity trigger a Currency Transaction Report (CTR)?",
+        "ur": "ایک کاروباری دن میں کتنی مجموعی نقد رقم پر کرنسی ٹرانزیکشن رپورٹ (CTR) تیار کی جاتی ہے؟",
+        "roman_ur": "Ek hi din mein kitni total cash jama ya nikalwane par Currency Transaction Report (CTR) banti hai?"
+      },
+      "expected_section_nos": ["4.1.1"]
+    },
+    {
+      "id": "DB-Q19",
+      "category": "structuring",
+      "queries": {
+        "en": "Is splitting a large cash deposit into smaller transactions across counters to avoid reporting allowed?",
+        "ur": "کیا رپورٹنگ کی حد سے بچنے کے لیے بڑی نقد رقم کو مختلف کاؤنٹرز پر چھوٹے حصوں میں جمع کرانا جائز ہے؟",
+        "roman_ur": "Kya reporting limit se bachne ke liye barri cash raqam ko chhote hisson mein mukhtalif counters par jama karana allowed hai?"
+      },
+      "expected_section_nos": ["4.2"]
+    },
+    {
+      "id": "DB-Q20",
+      "category": "thresholds_structuring",
+      "queries": {
+        "en": "A customer deposits PKR 450,000 twice in one hour to bypass checks. Which rules apply?",
+        "ur": "ایک کسٹمر جانچ سے بچنے کے لیے ایک گھنٹے میں دو بار ساڑھے چار لاکھ روپے جمع کراتا ہے، کون سے قواعد لاگو ہوں گے؟",
+        "roman_ur": "Ek customer checks se bachne ke liye ek ghante mein do baar 450,000 PKR jama karata hai, kaun se rules lagu honge?"
+      },
+      "expected_section_nos": ["4.1", "4.2"]
+    },
+    {
+      "id": "DB-Q21",
+      "category": "str_escalation",
+      "queries": {
+        "en": "Within how many hours must suspicious pass-through transfers or altered ID scans be escalated?",
+        "ur": "مشکوک ٹرانسفرز یا تبدیل شدہ شناختی اسکین نظر آنے پر کتنے گھنٹوں میں MLRO کو اطلاع دینا ضروری ہے؟",
+        "roman_ur": "Mashkook transfers ya fake ID scan nazar aane par kitne ghanton ke andar MLRO ko escalate karna zaroori hai?"
+      },
+      "expected_section_nos": ["5.1"]
+    },
+    {
+      "id": "DB-Q22",
+      "category": "str_escalation",
+      "queries": {
+        "en": "Can staff adjust transaction timestamps when submitting an internal suspicious activity alert?",
+        "ur": "کیا عملہ اندرونی مشکوک سرگرمی کا الرٹ بھیجتے وقت ٹرانزیکشن کے وقت (timestamp) میں تبدیلی کر سکتا ہے؟",
+        "roman_ur": "Kya staff suspicious activity alert bhejte waqt transaction ka timestamp change kar sakta hai?"
+      },
+      "expected_section_nos": ["5.1"]
+    },
+    {
+      "id": "DB-Q23",
+      "category": "tipping_off",
+      "queries": {
+        "en": "May an officer warn or hint to a client that their account is under STR investigation?",
+        "ur": "کیا کوئی افسر کسٹمر کو بتا یا اشارہ دے سکتا ہے کہ اس کے خلاف STR یا مشکوک لین دین کی جانچ ہو رہی ہے؟",
+        "roman_ur": "Kya koi officer customer ko bata ya ishara de sakta hai ke us ke khilaf STR investigation chal rahi hai?"
+      },
+      "expected_section_nos": ["5.1.1"]
+    },
+    {
+      "id": "DB-Q24",
+      "category": "sales_disclosures",
+      "queries": {
+        "en": "What disclosures and language options are required before selling investment or bancassurance products?",
+        "ur": "انویسٹمنٹ یا بینکاشورنس پراڈکٹس فروخت کرنے سے پہلے کن تفصیلات اور کن زبانوں میں وضاحت ضروری ہے؟",
+        "roman_ur": "Investment ya bancassurance products bechne se pehle kin cheezon aur kin zubanon mein disclosure dena zaroori hai?"
+      },
+      "expected_section_nos": ["5.2"]
+    },
+    {
+      "id": "DB-Q25",
+      "category": "overrides",
+      "queries": {
+        "en": "What happens when an agent requests an override on a high or critical severity compliance flag?",
+        "ur": "جب کوئی ایجنٹ ہائی یا کریٹیکل کمپلائنس الرٹ پر استثنا (override) کی درخواست کرتا ہے تو کیا طریقہ کار اپنایا جاتا ہے؟",
+        "roman_ur": "Jab koi agent high ya critical compliance flag par override request kare to kya process hota hai?"
+      },
+      "expected_section_nos": ["6.1"]
+    },
+    {
+      "id": "DB-Q26",
+      "category": "overrides",
+      "queries": {
+        "en": "What verdicts can a Compliance Officer issue on an escalated override request?",
+        "ur": "کمپلائنس آفیسر اوور رائیڈ کی درخواست پر کون سے حتمی فیصلے (verdicts) جاری کر سکتا ہے؟",
+        "roman_ur": "Compliance Officer escalated override request par kaun se verdicts de sakta hai?"
+      },
+      "expected_section_nos": ["6.1"]
+    },
+    {
+      "id": "DB-Q27",
+      "category": "retention",
+      "queries": {
+        "en": "How long must Demo Bank retain KYC dossiers, source-of-funds proofs, and reviewer verdicts?",
+        "ur": "ڈیمو بینک کو KYC دستاویزات، ذریعہ آمدن کے ثبوت اور ریویور کے فیصلے کم از کم کتنے سال محفوظ رکھنا ہوں گے؟",
+        "roman_ur": "Demo Bank ko KYC records, source of funds proofs aur reviewer verdicts kam az kam kitne saal tak mehfooz rakhne hain?"
+      },
+      "expected_section_nos": ["6.2"]
+    },
+    {
+      "id": "DB-Q28",
+      "category": "retention",
+      "queries": {
+        "en": "Where must CTR submissions, PEP approvals, and compliance verdicts be logged for immutability?",
+        "ur": "CTR رپورٹس، PEP منظوریاں اور کمپلائنس فیصلے ناقابلِ تبدیلی ریکارڈ کے طور پر کہاں محفوظ کیے جاتے ہیں؟",
+        "roman_ur": "CTR submissions, PEP approvals aur compliance verdicts ko immutable record ke taur par kahan log kiya jata hai?"
+      },
+      "expected_section_nos": ["6.2"]
+    },
+    {
+      "id": "DB-Q29",
+      "category": "cross_clause_onboarding",
+      "queries": {
+        "en": "A corporate applicant has a 30% beneficial owner who is a foreign PEP. What rules must be followed?",
+        "ur": "ایک کارپوریٹ درخواست گزار کا 30 فیصد مالک غیر ملکی PEP ہے؛ اس صورت میں کون سے قواعد پورے کرنا ہوں گے؟",
+        "roman_ur": "Ek corporate company ke 30 percent owner foreign PEP hain, account kholne ke liye kaun se rules follow honge?"
+      },
+      "expected_section_nos": ["2.2", "3.1", "3.1.1"]
+    },
+    {
+      "id": "DB-Q30",
+      "category": "cross_clause_escalation",
+      "queries": {
+        "en": "If an onboarding officer sees fake identity documents and wants to alert the customer, what applies?",
+        "ur": "اگر کوئی آفیسر جعلی شناختی دستاویزات دیکھے اور کسٹمر کو خبردار کرنا چاہے تو کون سے اصول لاگو ہوں گے؟",
+        "roman_ur": "Agar officer fake ID documents dekhe aur customer ko inform karne lage to kaun se rules apply hote hain?"
+      },
+      "expected_section_nos": ["5.1", "5.1.1"]
+    }
+  ]
+}

@@ -19,14 +19,21 @@ class Settings(BaseSettings):
     EMBEDDING_MODEL: str = "intfloat/multilingual-e5-small"
     EMBEDDING_DIM: int = Field(default=384, gt=0)
     EMBEDDING_BATCH_SIZE: int = Field(default=32, gt=0, le=256)
+    RERANK_MODEL: str = "BAAI/bge-reranker-v2-m3"
+    RERANK_BATCH_SIZE: int = Field(default=16, gt=0, le=128)
+    RRF_K: int = Field(default=60, gt=0)
+    RERANK_MAX_CANDIDATES: int = Field(default=20, gt=0, le=200)
+    RETRIEVE_TOP_K: int = Field(default=5, gt=0, le=50)
+    RETRIEVE_SCORE_THRESHOLD: float = Field(default=0.50, ge=0.0, le=1.0)
+    MAX_UPLOAD_BYTES: int = Field(default=50 * 1024 * 1024, gt=0)
 
-    @field_validator("EMBEDDING_MODEL")
+    @field_validator("EMBEDDING_MODEL", "RERANK_MODEL")
     @classmethod
-    def validate_embedding_model(cls, value: str) -> str:
+    def validate_model_name(cls, value: str) -> str:
         """Ensure a non-empty model identifier is configured."""
         cleaned = value.strip()
         if not cleaned:
-            raise ValueError("EMBEDDING_MODEL must not be empty")
+            raise ValueError("Model identifier must not be empty")
         return cleaned
 
 
