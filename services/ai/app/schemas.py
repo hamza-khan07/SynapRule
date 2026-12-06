@@ -14,6 +14,8 @@ class HealthResponse(BaseModel):
     version: str
     embedding_model: str
     embedding_dim: int
+    rerank_model: str
+    retrieve_score_threshold: float
 
 
 class EmbedRequest(BaseModel):

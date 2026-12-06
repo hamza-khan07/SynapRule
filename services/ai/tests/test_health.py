@@ -18,6 +18,8 @@ def test_health_returns_ok_with_default_embedding_config() -> None:
         "version": "0.1.0",
         "embedding_model": "intfloat/multilingual-e5-small",
         "embedding_dim": 384,
+        "rerank_model": "BAAI/bge-reranker-v2-m3",
+        "retrieve_score_threshold": 0.5,
     }
 
 
@@ -25,6 +27,8 @@ def test_health_reflects_custom_settings_override(monkeypatch: pytest.MonkeyPatc
     """Settings read env overrides and flow cleanly into GET /health."""
     monkeypatch.setenv("EMBEDDING_MODEL", "custom/e5-test")
     monkeypatch.setenv("EMBEDDING_DIM", "384")
+    monkeypatch.setenv("RERANK_MODEL", "custom/reranker-test")
+    monkeypatch.setenv("RETRIEVE_SCORE_THRESHOLD", "0.35")
     custom = Settings(_env_file=None)
     app.dependency_overrides[get_settings] = lambda: custom
     try:
@@ -38,6 +42,8 @@ def test_health_reflects_custom_settings_override(monkeypatch: pytest.MonkeyPatc
     assert body["status"] == "ok"
     assert body["embedding_model"] == "custom/e5-test"
     assert body["embedding_dim"] == 384
+    assert body["rerank_model"] == "custom/reranker-test"
+    assert body["retrieve_score_threshold"] == 0.35
 
 
 def test_settings_rejects_invalid_embedding_config() -> None:

@@ -1,0 +1,14 @@
+# Keep the AI service image small and reproducible.
+.venv/
+venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+build/
+dist/
+.env
+.env.*
+eval/results/
