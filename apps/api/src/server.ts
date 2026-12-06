@@ -1,6 +1,7 @@
 import { Redis } from 'ioredis';
 import { createApp } from './app.js';
 import { getEnv } from './config/env.js';
+import { createOversightAuditModule } from './modules/oversight-audit/index.js';
 import {
   createTenancyIdentityModule,
   RedisSessionStore,
@@ -25,10 +26,17 @@ async function main(): Promise<void> {
     sessionInactivityMinutes: env.SESSION_INACTIVITY_MINUTES,
   });
 
+  const oversightAudit = createOversightAuditModule({
+    prisma,
+    eventBus,
+    auth: tenancyIdentity,
+  });
+
   const app = createApp({
     webOrigin: env.WEB_ORIGIN,
     eventBus,
     tenancyIdentity,
+    oversightAudit,
     checkDatabase: async () => {
       await prisma.$queryRaw`SELECT 1`;
       return true;

@@ -11,6 +11,7 @@
 - **Core API Foundation (`apps/api`)**: Tested (implemented Zod env validation, `AppError` hierarchy + sanitized error middleware with `X-Request-Id`, `GET /api/v1/health`, `DomainEventBus`, and `createTenantPrismaClient` / `withTenantTransaction` setting `app.current_tenant` in a transaction; verified with 9 unit tests and 3 PostgreSQL RLS integration tests).
 - **Database Seed (`apps/api/prisma/seed.ts`)**: Tested (idempotent seed for global roles, `'platform'` system tenant + Super Admin, Demo Bank users, and Demo Law Firm users using `SEED_*` env vars and bcrypt cost `12`; verified by running `pnpm db:seed` twice against Neon PostgreSQL).
 - **Tenancy-Identity RBAC & Tenant Guards (`apps/api/src/modules/tenancy-identity`)**: Tested (implemented `requireRole`, `requireTenant` cross-tenant/platform checks, and `ROLE_ALLOWED_MENUS` on `/api/v1/auth/*`, `/api/v1/me`, `/api/v1/tenants*`, and `/api/v1/users`; verified allowed vs forbidden across all 7 roles).
+- **Tamper-Evident Audit Ledger (`apps/api/src/modules/oversight-audit`)**: Tested (implemented SRDS `Algorithm 3` `SERIALIZABLE` append with `pg_advisory_xact_lock`, SHA-256 hash chain, PII/secret payload redaction, Merkle `ledger_checkpoint` every 1,000 entries, `DomainEventBus` subscriber, and `GET /api/v1/audit/ledger/verify`; verified via unit tests and PostgreSQL tamper + `app_user` `UPDATE`/`DELETE` failure integration tests).
 
 ---
 
@@ -21,7 +22,7 @@
 | FR-C.1 | Common | Email & password login (bcrypt cost >= 12) | Zain | Tested |
 | FR-C.2 | Common | Lock account for 15 min after 5 consecutive failed logins | Zain | Tested |
 | FR-C.3 | Common | Role & tenant RBAC authorization + role-filtered menus | Zain | In progress |
-| FR-C.7 | Common | Record security/compliance actions in tamper-evident ledger | Zain | Not started |
+| FR-C.7 | Common | Record security/compliance actions in tamper-evident ledger | Zain | Tested |
 | FR-1.1 | M1 | Upload PDF/DOCX policy docs (<= 50 MB) into Policy Pack | Zain / Hamza | Not started |
 | FR-1.2 | M1 | Structure-aware clause parsing preserving section numbers/headings | Hamza | Not started |
 | FR-1.3 | M1 | Index clauses with generated `tsvector` (`'simple'`) + 384-dim `multilingual-e5-small` embeddings (`pgvector`) | Hamza | Not started |
@@ -43,8 +44,8 @@
 | FR-5.4 | M5 | Multilingual input/response (partial: EN / UR / Roman-Urdu) | Zain / Hamza | Not started |
 | FR-5.6 | M5 | "Ask the Policy" copilot grounded in tenant Policy Pack with citations | Zain / Hamza | Not started |
 | FR-5.7 | M5 | Politely decline out-of-scope policy questions | Zain / Hamza | Not started |
-| FR-7.1 | M7 | Append-only per-tenant ledger (`(tenant_id, seq)`, `pg_advisory_xact_lock`, redacted payload, `Algorithm 3`) | Zain | Not started |
-| FR-7.2 | M7 | Ledger hash chain & `ledger_checkpoint` (`up_to_seq` every 1,000) verifier (`GET /api/v1/audit/ledger/verify`) | Zain | Not started |
+| FR-7.1 | M7 | Append-only per-tenant ledger (`(tenant_id, seq)`, `pg_advisory_xact_lock`, redacted payload, `Algorithm 3`) | Zain | Tested |
+| FR-7.2 | M7 | Ledger hash chain & `ledger_checkpoint` (`up_to_seq` every 1,000) verifier (`GET /api/v1/audit/ledger/verify`) | Zain | Tested |
 | FR-7.4 | M7 | Agent flag override requiring written justification | Zain | Not started |
 | FR-7.5 | M7 | High/critical overrides routed to compliance officer queue with SLA | Zain | Not started |
 | FR-7.7 | M7 | Reviewer signed verdict (`approve`/`reject`/`return`); AI never decides | Zain | Not started |
@@ -67,4 +68,4 @@
 | UC-12 | Ask the Policy | Partial (text, no voice/cache) | Hamza / Zain | Not started |
 | UC-14 | Review Escalated Case | Partial (queue + signed verdict) | Zain | Not started |
 | UC-17 | View Analytics & Risk Dashboards | Partial (`FR-9.1` KPIs only) | Zain | Not started |
-| UC-18 | Verify Ledger & Export Exam Pack | Partial (`FR-7.1`/`FR-7.2` `GET /api/v1/audit/ledger/verify` only) | Zain | Not started |
+| UC-18 | Verify Ledger & Export Exam Pack | Partial (`FR-7.1`/`FR-7.2` `GET /api/v1/audit/ledger/verify` only) | Zain | In progress |

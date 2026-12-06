@@ -2,6 +2,7 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express, type Request, type Response } from 'express';
 import helmet from 'helmet';
+import type { OversightAuditModule } from './modules/oversight-audit/index.js';
 import type { TenancyIdentityModule } from './modules/tenancy-identity/index.js';
 import { DomainEventBus } from './shared/events/bus.js';
 import { errorHandler, notFoundHandler, requestIdMiddleware } from './shared/middleware/index.js';
@@ -19,6 +20,7 @@ export interface CreateAppOptions {
     | 'requireTenant'
     | 'meController'
   >;
+  oversightAudit?: Pick<OversightAuditModule, 'auditRouter'>;
 }
 
 /**
@@ -91,6 +93,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
       options.tenancyIdentity.requireTenant(),
       options.tenancyIdentity.meController,
     );
+  }
+
+  if (options.oversightAudit) {
+    app.use('/api/v1/audit', options.oversightAudit.auditRouter);
   }
 
   app.use(notFoundHandler);

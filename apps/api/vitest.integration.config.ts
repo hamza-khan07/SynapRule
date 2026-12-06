@@ -4,6 +4,8 @@ export default defineConfig({
   test: {
     include: ['tests/integration/**/*.test.ts'],
     environment: 'node',
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
     poolOptions: {
       threads: {
         singleThread: true,

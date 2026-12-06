@@ -2,6 +2,16 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.10-audit-ledger] - 2026-12-06
+### Added
+- Implemented `oversight-audit` tamper-evident audit ledger per SRDS `Algorithm 3` (`FR-C.7`, `FR-7.1`, `FR-7.2`, `ADR-006`, `SE-07`):
+  - Canonical JSON, PII/secret redaction (`redactLedgerPayload`), SHA-256 hash-chain helpers, and binary Merkle root (`computeMerkleRoot`) in [`apps/api/src/modules/oversight-audit/merkle.ts`](apps/api/src/modules/oversight-audit/merkle.ts).
+  - `LedgerService` with `SERIALIZABLE` + `pg_advisory_xact_lock` `append` (creating `ledger_checkpoint` every `1,000` entries per tenant) and chain/checkpoint `verify` in [`apps/api/src/modules/oversight-audit/ledger.service.ts`](apps/api/src/modules/oversight-audit/ledger.service.ts).
+  - `registerAuditLedgerSubscriber` recording `DomainEventBus` auth/compliance events to the ledger in [`apps/api/src/modules/oversight-audit/subscriber.ts`](apps/api/src/modules/oversight-audit/subscriber.ts).
+  - RBAC-protected `GET /api/v1/audit/ledger/verify` endpoint (`AUDITOR`, `COMPLIANCE_OFFICER`, `TENANT_ADMIN`) wired via [`apps/api/src/modules/oversight-audit/index.ts`](apps/api/src/modules/oversight-audit/index.ts) into [`apps/api/src/app.ts`](apps/api/src/app.ts) and [`apps/api/src/server.ts`](apps/api/src/server.ts).
+  - Unit tests ([`apps/api/tests/unit/oversight-audit.test.ts`](apps/api/tests/unit/oversight-audit.test.ts)) and PostgreSQL tamper-detection + `app_user` `UPDATE`/`DELETE` failure integration tests ([`apps/api/tests/integration/ledger-tamper.test.ts`](apps/api/tests/integration/ledger-tamper.test.ts)).
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) (`FR-C.7`, `FR-7.1`, `FR-7.2` marked `Tested`; `UC-18` marked `In progress`).
+
 ## [0.1.9-rbac] - 2026-12-06
 ### Added
 - Added `requireTenant` cross-tenant/platform boundary middleware, standalone `requireRole`, and `ROLE_ALLOWED_MENUS` (`getAllowedMenusForRole`) in [`apps/api/src/modules/tenancy-identity/middleware.ts`](apps/api/src/modules/tenancy-identity/middleware.ts) (`FR-C.3`, `SE-02`, `SE-03`).
