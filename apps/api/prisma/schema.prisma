@@ -1,1 +1,484 @@
-// TODO(Phase 0): Prisma schema for SynapRule demo entities (snake_case @@map, vector(384), tsvector).
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DATABASE_MIGRATE_URL")
+  extensions = [vector]
+}
+
+// =============================================================================
+// Tenancy & Identity (ADR-003)
+// =============================================================================
+
+model Tenant {
+  id                  String   @id @default(uuid()) @db.Uuid
+  name                String
+  slug                String   @unique
+  domain              String   @unique
+  sector              String   @default("BANKING")
+  status              String   @default("ACTIVE")
+  confidenceThreshold Float    @default(0.7) @map("confidence_threshold")
+  budgetDaily         Decimal  @default(5.0) @map("budget_daily") @db.Decimal(12, 4)
+  budgetMonthly       Decimal  @default(100.0) @map("budget_monthly") @db.Decimal(12, 4)
+  dataSovereign       Boolean  @default(false) @map("data_sovereign")
+  providerOrder       String[] @default(["OLLAMA", "CLOUD"]) @map("provider_order")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  teams             Team[]
+  users             User[]
+  policyPacks       PolicyPack[]
+  policyDocuments   PolicyDocument[]
+  documentVersions  DocumentVersion[]
+  clauses           Clause[]
+  rules             Rule[]
+  ruleVersions      RuleVersion[]
+  ruleClauses       RuleClause[]
+  submissions       Submission[]
+  coachingChecks    CoachingCheck[]
+  flags             Flag[]
+  citations         Citation[]
+  escalationCases   EscalationCase[]
+  verdicts          Verdict[]
+  ledgerEntries     LedgerEntry[]
+  ledgerCheckpoints LedgerCheckpoint[]
+  aiUsageLogs       AiUsageLog[]
+  notifications     Notification[]
+
+  @@map("tenant")
+}
+
+/// Global shared role lookup table (omits tenant_id per ADR-003).
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  users User[]
+
+  @@map("role")
+}
+
+model Team {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  users  User[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+  @@map("team")
+}
+
+model User {
+  id                  String    @id @default(uuid()) @db.Uuid
+  tenantId            String    @map("tenant_id") @db.Uuid
+  roleId              String    @map("role_id") @db.Uuid
+  teamId              String?   @map("team_id") @db.Uuid
+  email               String    @unique
+  fullName            String    @map("full_name")
+  passwordHash        String    @map("password_hash")
+  language            String    @default("en")
+  isActive            Boolean   @default(true) @map("is_active")
+  failedLoginAttempts Int       @default(0) @map("failed_login_attempts")
+  lockedUntil         DateTime? @map("locked_until") @db.Timestamptz(6)
+  tokenVersion        Int       @default(0) @map("token_version")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  role            Role             @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  team            Team?            @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  createdRules    RuleVersion[]    @relation("RuleCreatedBy")
+  submissions     Submission[]
+  overriddenFlags Flag[]           @relation("FlagOverriddenBy")
+  assignedCases   EscalationCase[] @relation("CaseAssignee")
+  verdicts        Verdict[]        @relation("VerdictReviewer")
+  ledgerEntries   LedgerEntry[]    @relation("LedgerActor")
+  notifications   Notification[]
+
+  @@index([tenantId])
+  @@index([tenantId, roleId])
+  @@index([tenantId, teamId])
+  @@map("users")
+}
+
+// =============================================================================
+// Policy Management (FR-1.1 .. FR-1.8, ADR-004, ADR-005)
+// =============================================================================
+
+model PolicyPack {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  name        String
+  description String?
+  sector      String   @default("BANKING")
+  version     String   @default("1.0.0")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  documents   PolicyDocument[]
+  rules       Rule[]
+  submissions Submission[]
+
+  @@unique([tenantId, name, version])
+  @@index([tenantId])
+  @@map("policy_pack")
+}
+
+model PolicyDocument {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  policyPackId String   @map("policy_pack_id") @db.Uuid
+  title        String
+  documentType String   @map("document_type")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  policyPack PolicyPack        @relation(fields: [policyPackId], references: [id], onDelete: Cascade)
+  versions   DocumentVersion[]
+
+  @@index([tenantId])
+  @@index([tenantId, policyPackId])
+  @@map("policy_document")
+}
+
+model DocumentVersion {
+  id            String    @id @default(uuid()) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  documentId    String    @map("document_id") @db.Uuid
+  versionLabel  String    @map("version_label")
+  format        String
+  status        String    @default("UPLOADED")
+  objectKey     String    @map("object_key")
+  fileSizeBytes Int       @map("file_size_bytes")
+  clauseCount   Int       @default(0) @map("clause_count")
+  errorMessage  String?   @map("error_message")
+  effectiveDate DateTime? @map("effective_date") @db.Date
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  document PolicyDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  clauses  Clause[]
+
+  @@unique([tenantId, documentId, versionLabel])
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@map("document_version")
+}
+
+model Clause {
+  id                String                      @id @default(uuid()) @db.Uuid
+  tenantId          String                      @map("tenant_id") @db.Uuid
+  documentVersionId String                      @map("document_version_id") @db.Uuid
+  sectionNo         String?                     @map("section_no")
+  heading           String?
+  body              String
+  orderIndex        Int                         @map("order_index")
+  embedding         Unsupported("vector(384)")?
+  searchVector      Unsupported("tsvector")?    @map("search_vector")
+  createdAt         DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant          Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  documentVersion DocumentVersion @relation(fields: [documentVersionId], references: [id], onDelete: Cascade)
+  ruleClauses     RuleClause[]
+  citations       Citation[]
+
+  @@index([tenantId])
+  @@index([tenantId, documentVersionId])
+  @@map("clause")
+}
+
+// =============================================================================
+// Rule Engine (FR-3.5 .. FR-3.7)
+// =============================================================================
+
+model Rule {
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  policyPackId    String   @map("policy_pack_id") @db.Uuid
+  name            String
+  description     String?
+  taskType        String   @map("task_type")
+  activeVersionId String?  @map("active_version_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant     Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  policyPack PolicyPack    @relation(fields: [policyPackId], references: [id], onDelete: Cascade)
+  versions   RuleVersion[]
+  flags      Flag[]
+
+  @@index([tenantId])
+  @@index([tenantId, taskType])
+  @@map("rule")
+}
+
+model RuleVersion {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  ruleId         String   @map("rule_id") @db.Uuid
+  versionNumber  Int      @map("version_number")
+  status         String   @default("DRAFT")
+  severity       String
+  nonOverridable Boolean  @default(false) @map("non_overridable")
+  message        String
+  logic          Json
+  createdById    String?  @map("created_by_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  rule        Rule         @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  createdBy   User?        @relation("RuleCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  ruleClauses RuleClause[]
+
+  @@unique([tenantId, ruleId, versionNumber])
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@map("rule_version")
+}
+
+model RuleClause {
+  tenantId      String   @map("tenant_id") @db.Uuid
+  ruleVersionId String   @map("rule_version_id") @db.Uuid
+  clauseId      String   @map("clause_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  ruleVersion RuleVersion @relation(fields: [ruleVersionId], references: [id], onDelete: Cascade)
+  clause      Clause      @relation(fields: [clauseId], references: [id], onDelete: Cascade)
+
+  @@id([ruleVersionId, clauseId])
+  @@index([tenantId])
+  @@index([tenantId, clauseId])
+  @@map("rule_clause")
+}
+
+// =============================================================================
+// Coaching & Checks (FR-5.1 .. FR-5.7, Algorithm 1)
+// =============================================================================
+
+model Submission {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  policyPackId   String?  @map("policy_pack_id") @db.Uuid
+  taskType       String   @map("task_type")
+  fields         Json
+  language       String   @default("en")
+  status         String   @default("SUBMITTED")
+  idempotencyKey String?  @map("idempotency_key")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user            User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  policyPack      PolicyPack?      @relation(fields: [policyPackId], references: [id], onDelete: SetNull)
+  coachingChecks  CoachingCheck[]
+  escalationCases EscalationCase[]
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId])
+  @@index([tenantId, userId])
+  @@map("submission")
+}
+
+model CoachingCheck {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  submissionId String   @map("submission_id") @db.Uuid
+  status       String
+  tierUsed     String   @map("tier_used")
+  confidence   Float
+  abstained    Boolean  @default(false)
+  suggestions  Json     @default("[]")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  flags      Flag[]
+
+  @@index([tenantId])
+  @@index([tenantId, submissionId])
+  @@map("coaching_check")
+}
+
+model Flag {
+  id                    String    @id @default(uuid()) @db.Uuid
+  tenantId              String    @map("tenant_id") @db.Uuid
+  coachingCheckId       String    @map("coaching_check_id") @db.Uuid
+  ruleId                String?   @map("rule_id") @db.Uuid
+  fieldName             String?   @map("field_name")
+  severity              String
+  status                String    @default("OPEN")
+  reason                String
+  nonOverridable        Boolean   @default(false) @map("non_overridable")
+  confidence            Float
+  overrideJustification String?   @map("override_justification")
+  overriddenById        String?   @map("overridden_by_id") @db.Uuid
+  overriddenAt          DateTime? @map("overridden_at") @db.Timestamptz(6)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  coachingCheck  CoachingCheck   @relation(fields: [coachingCheckId], references: [id], onDelete: Cascade)
+  rule           Rule?           @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+  overriddenBy   User?           @relation("FlagOverriddenBy", fields: [overriddenById], references: [id], onDelete: SetNull)
+  citations      Citation[]
+  escalationCase EscalationCase?
+
+  @@index([tenantId])
+  @@index([tenantId, coachingCheckId])
+  @@index([tenantId, status])
+  @@map("flag")
+}
+
+model Citation {
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  flagId          String   @map("flag_id") @db.Uuid
+  clauseId        String   @map("clause_id") @db.Uuid
+  excerpt         String
+  similarityScore Float    @map("similarity_score")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  flag   Flag   @relation(fields: [flagId], references: [id], onDelete: Cascade)
+  clause Clause @relation(fields: [clauseId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId])
+  @@index([tenantId, flagId])
+  @@index([tenantId, clauseId])
+  @@map("citation")
+}
+
+// =============================================================================
+// Oversight & Tamper-Evident Audit Ledger (FR-7.1..7.7, ADR-006)
+// =============================================================================
+
+model EscalationCase {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  flagId       String   @unique @map("flag_id") @db.Uuid
+  submissionId String   @map("submission_id") @db.Uuid
+  severity     String
+  status       String   @default("OPEN")
+  level        Int      @default(1)
+  assigneeId   String?  @map("assignee_id") @db.Uuid
+  slaDueAt     DateTime @map("sla_due_at") @db.Timestamptz(6)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  flag       Flag       @relation(fields: [flagId], references: [id], onDelete: Cascade)
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  assignee   User?      @relation("CaseAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  verdict    Verdict?
+
+  @@index([tenantId])
+  @@index([tenantId, status, slaDueAt])
+  @@map("escalation_case")
+}
+
+model Verdict {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  caseId        String   @unique @map("case_id") @db.Uuid
+  reviewerId    String   @map("reviewer_id") @db.Uuid
+  decision      String
+  reason        String
+  feedbackLabel String?  @map("feedback_label")
+  signedAt      DateTime @default(now()) @map("signed_at") @db.Timestamptz(6)
+
+  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  escalationCase EscalationCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  reviewer       User           @relation("VerdictReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId])
+  @@map("verdict")
+}
+
+model LedgerEntry {
+  tenantId    String   @map("tenant_id") @db.Uuid
+  seq         Int
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  eventType   String   @map("event_type")
+  payload     Json
+  payloadHash String   @map("payload_hash") @db.Char(64)
+  prevHash    String   @map("prev_hash") @db.Char(64)
+  hash        String   @db.Char(64)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  actor  User?  @relation("LedgerActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@id([tenantId, seq])
+  @@index([tenantId, eventType])
+  @@index([tenantId, createdAt])
+  @@map("ledger_entry")
+}
+
+model LedgerCheckpoint {
+  tenantId   String   @map("tenant_id") @db.Uuid
+  upToSeq    Int      @map("up_to_seq")
+  merkleRoot String   @map("merkle_root") @db.Char(64)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@id([tenantId, upToSeq])
+  @@map("ledger_checkpoint")
+}
+
+// =============================================================================
+// AI Governance & Notifications (FR-4.2, FR-C.6)
+// =============================================================================
+
+model AiUsageLog {
+  id               String   @id @default(uuid()) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  modelTier        String   @map("model_tier")
+  provider         String?
+  modelName        String   @map("model_name")
+  promptTokens     Int      @map("prompt_tokens")
+  completionTokens Int      @map("completion_tokens")
+  costUsd          Decimal  @map("cost_usd") @db.Decimal(12, 6)
+  latencyMs        Int      @map("latency_ms")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, createdAt])
+  @@map("ai_usage_log")
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  severity  String    @default("INFO")
+  title     String
+  body      String
+  readAt    DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, userId, readAt])
+  @@map("notification")
+}

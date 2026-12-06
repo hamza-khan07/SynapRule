@@ -7,6 +7,7 @@
 - **Monorepo & Folder Structure Scaffold**: Done (config files, Docker setup, module folders, docs created; implementation code pending).
 - **SRDS Alignment & Formatting ([`SynapRule-FinalSRDs.pdf`](srds/SynapRule-FinalSRDs.pdf) / [`SynapeRule-FinalSRDS.docx`](srds/SynapeRule-FinalSRDS.docx))**: Done (updated Node.js 22 LTS, 384-dim `intfloat/multilingual-e5-small` + generated `tsvector` `'simple'`, direct `tenant_id` + `FORCE ROW LEVEL SECURITY` / `app_user` / `auth_lookup_user` / `'platform'` system tenant, `ledger_entry` `(tenant_id, seq)` + `pg_advisory_xact_lock` + `ledger_checkpoint.up_to_seq`, `AIGovernance` hosting `LLMProvider` adapters, `/api/v1` endpoints, 34 updated diagrams/figures, and document formatting).
 - **Shared Package (`packages/shared`)**: Tested (implemented SRDS enums, Zod DTO schemas, typed `DomainEvent` contracts + ledger mapping, and thin `json-logic-js` wrapper with 17 Vitest unit tests passing).
+- **Database Schema, RLS & SQL Migration (`apps/api/prisma`, `infra/sql`)**: Done (implemented all 21 demo entities in `schema.prisma`, `infra/sql` `pgvector` + `migrator`/`app_user` init, and `20261206000000_init_phase0_schema` migration with 19 `FORCE ROW LEVEL SECURITY` policies, generated `tsvector('simple')` + GIN/HNSW indexes, append-only `ledger_entry` trigger, and `auth_lookup_user`; validated via `prisma validate`, `prisma generate`, `prisma migrate deploy`, and rolled-back `psql` RLS/trigger/lookup checks; `docker compose` verification pending local Docker installation).
 
 ---
 

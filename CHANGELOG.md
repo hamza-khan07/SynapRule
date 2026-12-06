@@ -2,6 +2,13 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.5-db] - 2026-12-06
+### Added
+- Implemented [`apps/api/prisma/schema.prisma`](apps/api/prisma/schema.prisma) for all 21 Phase 0 demo entities from [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) §4 (`snake_case` `@@map`, direct `tenant_id` on all 19 tenant-owned tables, `clause.embedding vector(384)`, `clause.search_vector tsvector`).
+- Implemented [`infra/sql/01_init_roles_and_extensions.sql`](infra/sql/01_init_roles_and_extensions.sql) and [`infra/sql/02_configure_app_user.sh`](infra/sql/02_configure_app_user.sh) for `vector`/`pgcrypto` extensions and `migrator`/`app_user` roles (`NOBYPASSRLS`).
+- Created Prisma migration [`apps/api/prisma/migrations/20261206000000_init_phase0_schema/migration.sql`](apps/api/prisma/migrations/20261206000000_init_phase0_schema/migration.sql) with `GENERATED ALWAYS AS (to_tsvector('simple', ...)) STORED` + GIN index (`ADR-005`), HNSW cosine index (`ADR-004`), `FORCE ROW LEVEL SECURITY` policies on all 19 tenant-owned tables, least-privilege `app_user` grants, `prevent_ledger_mutation()` trigger on `ledger_entry` (`ADR-006`, `SE-07`), and `SECURITY DEFINER` `auth_lookup_user(text)` (`ADR-003`, `SE-03`).
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) with Phase 0 database status.
+
 ## [0.1.4-shared] - 2026-12-06
 ### Added
 - Implemented `@synaprule/shared` (`packages/shared`) core contracts and utilities:
