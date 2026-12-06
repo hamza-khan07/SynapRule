@@ -2,6 +2,14 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.2.3-policy-packs] - 2026-12-06
+
+### Added (`services/ai` — Synthetic Demo Policy Packs)
+- `services/ai/tests/fixtures/policy-packs/demo-bank/demo-bank-aml-kyc-policy.{docx,pdf}`: Created synthetic (no real PII, SRDS Section 2.2.1) Banking AML/KYC policy pack for **Demo Bank** across 6 top-level sections and 17 hierarchical clauses (`1.1`–`6.2`) covering KYC/CNIC format (`#####-#######-#`), PII masking, beneficial ownership (`25 percent`), PEP/EDD (`48 hours`), `PKR 500,000` source-of-funds, `PKR 2,000,000` CTR limits, structuring, tipping-off prohibition, multilingual disclosures, and human MLRO/Compliance Officer final verdicts.
+- `services/ai/tests/fixtures/policy-packs/demo-law-firm/demo-law-firm-conflict-of-interest-policy.{docx,pdf}`: Created synthetic (no real PII, SRDS Section 2.2.1) Legal Conflict-of-Interest policy pack for **Demo Law Firm** across 6 top-level sections and 17 hierarchical clauses (`1.1`–`6.2`) covering pre-intake searches, direct adversity, former client matters, lateral hire screening (`5 business days`), unwaivable litigation conflicts, Ethical Walls (`24 hours`), unmasked PII/privilege protection, retainer escrow segregation, and Ethics Partner oversight (`7 years` retention).
+- `services/ai/tests/test_policy_packs.py`: Added 6 parameterized tests verifying HTTP 200 parsing via `POST /parse`, exact hierarchical clause numbering (`1.1`–`6.2`), DOCX/PDF structural parity across all 17 clauses per pack, and zero real PII patterns (`SF-08`/`SE-05`).
+- `docs/PROGRESS.md`: Recorded synthetic Policy Packs completion and test status under Phase 0 Setup Status.
+
 ## [0.2.2-ai-parse] - 2026-12-05
 
 ### Added (`services/ai` — Document Parsing Endpoint)
