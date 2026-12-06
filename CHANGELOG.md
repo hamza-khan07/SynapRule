@@ -2,6 +2,16 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.4-shared] - 2026-12-06
+### Added
+- Implemented `@synaprule/shared` (`packages/shared`) core contracts and utilities:
+  - SRDS enums and Zod enum schemas (`RoleName`, `TenantStatus`, `SectorType`, `DocumentStatus`, `DocumentType`, `DocumentFormat`, `PolicyChangeType`, `RuleStatus`, `Severity`/`FlagSeverity`, `SubmissionStatus`, `CheckStatus`, `FlagStatus`, `CaseStatus`, `VerdictDecision`, `FeedbackLabel`, `Language`, `ModelTier`, `LlmProviderType`, `LedgerEventType`) in `packages/shared/src/enums/index.ts`.
+  - Thin `json-logic-js` wrapper (`validateJsonLogic`, `evaluateJsonLogic`, `evaluateRuleCondition`, `evaluateRulesBatch`, `getReferencedFields`, and deterministic `matches` regex operator) in `packages/shared/src/rule-logic/index.ts`.
+  - Shared Zod DTO schemas (`common`, `auth`, `tenant`, `ai-governance`, `policy`, `rule`, `coaching`, `oversight-audit`, `analytics`) in `packages/shared/src/schemas/`.
+  - Typed in-process `DomainEvent` contracts, `DomainEventBusPort`, `createDomainEvent`, and `mapDomainEventToLedgerEventType` in `packages/shared/src/events/index.ts`.
+  - Vitest unit tests covering enums, `json-logic-js` validation/evaluation, Zod DTOs, and domain events (`packages/shared/tests/*.test.ts`).
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) with `packages/shared` status.
+
 ## [0.1.3-docs] - 2026-12-05
 ### Changed
 - Synced all workspace markdown documentation ([`AGENTS.md`](AGENTS.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/DECISIONS.md`](docs/DECISIONS.md), [`docs/DEMO_SCOPE.md`](docs/DEMO_SCOPE.md), [`docs/SETUP.md`](docs/SETUP.md), and [`docs/PROGRESS.md`](docs/PROGRESS.md)) with the updated authoritative SRDS ([`docs/srds/SynapRule-FinalSRDs.pdf`](docs/srds/SynapRule-FinalSRDs.pdf) / [`docs/srds/SynapeRule-FinalSRDS.docx`](docs/srds/SynapeRule-FinalSRDS.docx)) while keeping all Hamza/Zain ownership assignments unchanged:

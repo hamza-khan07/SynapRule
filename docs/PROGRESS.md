@@ -6,6 +6,7 @@
 ## Phase 0 Setup Status
 - **Monorepo & Folder Structure Scaffold**: Done (config files, Docker setup, module folders, docs created; implementation code pending).
 - **SRDS Alignment & Formatting ([`SynapRule-FinalSRDs.pdf`](srds/SynapRule-FinalSRDs.pdf) / [`SynapeRule-FinalSRDS.docx`](srds/SynapeRule-FinalSRDS.docx))**: Done (updated Node.js 22 LTS, 384-dim `intfloat/multilingual-e5-small` + generated `tsvector` `'simple'`, direct `tenant_id` + `FORCE ROW LEVEL SECURITY` / `app_user` / `auth_lookup_user` / `'platform'` system tenant, `ledger_entry` `(tenant_id, seq)` + `pg_advisory_xact_lock` + `ledger_checkpoint.up_to_seq`, `AIGovernance` hosting `LLMProvider` adapters, `/api/v1` endpoints, 34 updated diagrams/figures, and document formatting).
+- **Shared Package (`packages/shared`)**: Tested (implemented SRDS enums, Zod DTO schemas, typed `DomainEvent` contracts + ledger mapping, and thin `json-logic-js` wrapper with 17 Vitest unit tests passing).
 
 ---
 
