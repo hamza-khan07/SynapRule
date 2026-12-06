@@ -7,6 +7,8 @@ All notable changes to SynapRule will be documented in this file.
 ### Changed (`services/ai` — re-ranker latency budget, ADR-007 update 2)
 - `RERANK_MAX_CANDIDATES` default lowered from `20` to `5` (`config.py`, `docker-compose.yml`, `.env.example`). `/retrieve` on the dev laptop is now p50 3.15 s / p95 4.0 s instead of ~11 s. Recall@5 is EN 1.000, UR 0.978 and Roman-Urdu 0.992, so `PR-07` still passes.
 - `RETRIEVE_SCORE_THRESHOLD` default changed from `0.001` to `0.0005`. With 5 candidates, one valid Roman-Urdu query scores 0.0009; off-topic queries stay at or below 0.0003.
+- `_load_cross_encoder` forces a sigmoid (`default_activation_function=nn.Sigmoid()`), so re-rankers that ship an Identity activation (such as the mMARCO MiniLM family) also return `0..1` scores. bge-reranker scores are unchanged.
+- `docs/EVALUATION.md` §5: benchmark of the smaller `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` re-ranker (p95 0.37 s, PR-07 pass, best threshold 0.05). The default model is not changed yet.
 - `services/ai/README.md` and `docs/EVALUATION.md` updated with the new defaults and latency. The README now notes that the re-rank pool is `max(RERANK_MAX_CANDIDATES, top_k)`.
 
 ### Known issue

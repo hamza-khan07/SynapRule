@@ -180,7 +180,11 @@ def test_default_loader_uses_bge_reranker_v2_m3_on_cpu_singleton(
 ) -> None:
     """Process-wide singleton loads BAAI/bge-reranker-v2-m3 on CPU with trust_remote_code=False."""
     constructed: list[tuple[str, str, bool]] = []
+    activations: list[object] = []
     fake_model = FakeCrossEncoder({"PKR 500,000": 0.88})
+
+    class StubSigmoid:
+        pass
 
     class StubCrossEncoder:
         def __init__(
@@ -188,8 +192,10 @@ def test_default_loader_uses_bge_reranker_v2_m3_on_cpu_singleton(
             model_name: str,
             device: str = "cpu",
             trust_remote_code: bool = False,
+            default_activation_function: object = None,
         ) -> None:
             constructed.append((model_name, device, trust_remote_code))
+            activations.append(default_activation_function)
 
         def predict(
             self,
@@ -207,6 +213,10 @@ def test_default_loader_uses_bge_reranker_v2_m3_on_cpu_singleton(
     fake_pkg = ModuleType("sentence_transformers")
     fake_pkg.CrossEncoder = StubCrossEncoder  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "sentence_transformers", fake_pkg)
+    fake_torch = ModuleType("torch")
+    fake_torch.nn = ModuleType("torch.nn")  # type: ignore[attr-defined]
+    fake_torch.nn.Sigmoid = StubSigmoid  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
 
     reset_retrieval_service()
     try:
@@ -230,6 +240,7 @@ def test_default_loader_uses_bge_reranker_v2_m3_on_cpu_singleton(
         )
         assert len(results) == 1
         assert constructed == [("BAAI/bge-reranker-v2-m3", "cpu", False)]
+        assert len(activations) == 1 and isinstance(activations[0], StubSigmoid)
         assert in_scope is True
         assert best_score == 0.88
     finally:

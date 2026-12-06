@@ -102,3 +102,35 @@ Things tested that do **not** solve it:
 
 Remaining options: a smaller multilingual re-ranker, ONNX Runtime, or faster deployment hardware. The SRDS target
 hardware (4 vCPU) is not faster than this laptop.
+
+## 5. Smaller re-ranker trial (2026-12-07): `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`
+
+The ADR-007 fallback model (multilingual MiniLM, 118M parameters, ~470 MB, no remote code) was benchmarked with the
+same runner by overriding `RERANK_MODEL`. This model ships an Identity activation and returns raw logits, so
+`_load_cross_encoder` now forces a sigmoid for every model (`default_activation_function=nn.Sigmoid()`). The
+bge-reranker already used a sigmoid, so its scores are unchanged.
+
+| Re-ranker, candidates | R@5 EN / UR / RUR | MRR EN / UR / RUR | `/retrieve` p50 / p95 | RAM |
+| :--- | :---: | :---: | :---: | :---: |
+| bge-reranker-v2-m3, 5 (current default) | 1.000 / 0.978 / 0.992 | 0.989 / 0.983 / 0.992 | 3.15 s / 4.0 s | ~2.8 GiB |
+| mMiniLM-L12, 5 | 1.000 / 0.978 / 0.992 | 0.972 / 0.961 / 0.972 | **0.31 s / 0.37 s** | **~0.7–1.0 GiB** |
+| mMiniLM-L12, 20 | 1.000 / 0.975 / 1.000 | 0.971 / 0.958 / 0.972 | 1.08 s / 1.24 s | ~1.0 GiB |
+
+`PR-07` passes in all three runs. mMiniLM with 5 candidates is about **10× faster** and meets `PR-06` with room for
+the DB search and the LLM step. Re-ranking 20 candidates with it adds latency but no recall.
+
+Scope scores behave differently from bge (5-candidate run):
+
+| Language | in-scope min / p10 / median | out-of-scope median / p90 / max |
+| :--- | :---: | :---: |
+| English | 0.1199 / 0.539 / 0.999 | 0.0005 / 0.0025 / 0.0207 |
+| Urdu | 0.0053 / 0.331 / 0.888 | 0.0021 / 0.0162 / 0.0350 |
+| Roman-Urdu | 0.0235 / 0.104 / 0.878 | 0.0014 / 0.0057 / 0.0221 |
+
+- **Better calibrated:** the Roman-Urdu median is 0.878 instead of 0.373, which helps Algorithm 2 `sRet`.
+- **No perfect threshold:** valid and off-topic scores overlap (weakest valid 0.0053, strongest off-topic 0.035).
+  The best balance is **0.05**: 97.2% of valid queries accepted (EN 1.00, UR 0.95, RUR 0.97) and 100% of off-topic
+  queries rejected. The 5 declined valid queries are multi-clause or weak Urdu/Roman-Urdu questions
+  (`DB-Q20` ur/roman_ur, `DB-Q19` roman_ur, `DL-Q25` ur, `DL-Q29` ur).
+- At bge's 0.0005 threshold this model would reject only 32% of off-topic queries, so switching models **must**
+  also change `RETRIEVE_SCORE_THRESHOLD`.
