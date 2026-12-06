@@ -24,7 +24,9 @@ class Settings(BaseSettings):
     RRF_K: int = Field(default=60, gt=0)
     RERANK_MAX_CANDIDATES: int = Field(default=20, gt=0, le=200)
     RETRIEVE_TOP_K: int = Field(default=5, gt=0, le=50)
-    RETRIEVE_SCORE_THRESHOLD: float = Field(default=0.50, ge=0.0, le=1.0)
+    # Tuned on the live golden + out-of-scope sets (docs/EVALUATION.md): raw bge-reranker scores
+    # for off-topic text stay < 0.0005, valid Roman-Urdu/Urdu queries can score ~0.002-0.02.
+    RETRIEVE_SCORE_THRESHOLD: float = Field(default=0.001, ge=0.0, le=1.0)
     MAX_UPLOAD_BYTES: int = Field(default=50 * 1024 * 1024, gt=0)
 
     @field_validator("EMBEDDING_MODEL", "RERANK_MODEL")

@@ -2,6 +2,23 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.2.7-ai-live-eval] - 2026-12-06
+
+### Added (`services/ai` — Docker live test, retrieval benchmark, pipeline tests, API contract)
+- `services/ai/.dockerignore`; the `Dockerfile` installs CPU-only PyTorch first (image 2.26 GB, no CUDA wheels) and copies `eval/`.
+- `docker-compose.yml` and `.env.example`: `RERANK_MODEL`, `RRF_K`, `RERANK_MAX_CANDIDATES`, `RETRIEVE_TOP_K`, `RETRIEVE_SCORE_THRESHOLD`, `MAX_UPLOAD_BYTES`.
+- `GET /health` also returns `rerank_model` and `retrieve_score_threshold`.
+- `services/ai/eval/run_retrieval_eval.py`: an RQ1/RQ4 benchmark. It runs in-memory BM25 ('simple', OR semantics) plus e5 dense search, then `POST /retrieve`. It reports Recall@3/5, Hit@5 and MRR per stage and language, the PR-07 verdict, a threshold sweep and CPU latency. `--from-json` re-analyses saved runs.
+- `services/ai/eval/out-of-scope-queries.json`: 12 trilingual FR-5.7 negative queries.
+- `services/ai/tests/fakes.py`, `test_pipeline_e2e.py` and `test_eval_runner.py`, plus new DOCX-table, whitespace and two-column-PDF cases in `test_parse.py` (42 tests passing).
+- `services/ai/README.md`: the integration contract for `apps/api`. `docs/EVALUATION.md`: live benchmark results.
+
+### Changed
+- `RETRIEVE_SCORE_THRESHOLD` default changed from `0.50` to `0.001` after live tuning. At 0.50, 53% of valid Roman-Urdu queries were declined; at 0.001, all golden queries are accepted and all off-topic queries rejected. ADR-007 carries an update note.
+
+### Known issue
+- On the dev laptop, `POST /retrieve` with `BAAI/bge-reranker-v2-m3` takes ~0.5 s per candidate (p50 11 s for 17 candidates), over the `PR-06` budget of 3 s. A re-ranker or candidate-count decision is pending.
+
 ## [0.2.6-ai-retrieve] - 2026-12-06
 
 ### Added (`services/ai` — Hybrid Retrieval & Re-Ranking Endpoint + `ADR-007`)

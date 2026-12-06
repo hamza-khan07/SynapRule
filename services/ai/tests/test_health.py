@@ -19,7 +19,7 @@ def test_health_returns_ok_with_default_embedding_config() -> None:
         "embedding_model": "intfloat/multilingual-e5-small",
         "embedding_dim": 384,
         "rerank_model": "BAAI/bge-reranker-v2-m3",
-        "retrieve_score_threshold": 0.5,
+        "retrieve_score_threshold": 0.001,
     }
 
 

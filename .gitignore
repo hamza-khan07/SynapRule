@@ -39,3 +39,6 @@ test-results/
 # Local model / Docker data
 models/
 tmp/
+
+# AI retrieval benchmark outputs (summaries go in docs/EVALUATION.md)
+services/ai/eval/results/
