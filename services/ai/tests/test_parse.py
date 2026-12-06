@@ -165,3 +165,122 @@ def test_split_into_clauses_handles_mixed_numbering_and_guards_numbers() -> None
     assert clauses[1].heading == "Record Retention"
     assert clauses[2].heading == "Daily Checks"
     assert clauses[2].body == "Staff run validation before submit."
+
+
+def _docx_bytes(build) -> bytes:  # type: ignore[no-untyped-def]
+    """Build a DOCX in memory with python-docx and return its bytes."""
+    import io
+
+    import docx
+
+    document = docx.Document()
+    build(document)
+    buffer = io.BytesIO()
+    document.save(buffer)
+    return buffer.getvalue()
+
+
+def test_parse_docx_table_rows_become_clause_body_lines_in_document_order() -> None:
+    """CT_Tbl branch: table rows join non-empty cells with ' | ', skip empty rows, keep order."""
+
+    def build(document) -> None:  # type: ignore[no-untyped-def]
+        document.add_heading("4 Transaction Limits", level=1)
+        document.add_paragraph("4.1 Cash Thresholds: The following limits apply per day.")
+        table = document.add_table(rows=4, cols=3)
+        rows = [
+            ("Transaction", "Limit", "Approval"),
+            ("Cash deposit", "PKR 500,000", "Branch manager"),
+            ("", "", ""),
+            ("Wire transfer", "", "Compliance officer"),
+        ]
+        for row, values in zip(table.rows, rows, strict=True):
+            for cell, value in zip(row.cells, values, strict=True):
+                cell.text = value
+        document.add_paragraph("4.2 Records: Keep the deposit slip for 10 years.")
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/parse",
+            files={
+                "file": (
+                    "limits.docx",
+                    _docx_bytes(build),
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                )
+            },
+        )
+
+    assert response.status_code == 200, response.text
+    clauses = {c["section_no"]: c for c in response.json()["clauses"]}
+    assert list(clauses) == ["4.1", "4.2"]
+    body = clauses["4.1"]["body"]
+    assert body == (
+        "The following limits apply per day. "
+        "Transaction | Limit | Approval "
+        "Cash deposit | PKR 500,000 | Branch manager "
+        "Wire transfer | Compliance officer"
+    )
+    assert clauses["4.2"]["body"] == "Keep the deposit slip for 10 years."
+
+
+def test_parse_docx_normalizes_tabs_nbsp_and_soft_line_breaks() -> None:
+    """Runs of tabs/spaces/NBSP collapse to one space; soft breaks split into separate lines."""
+
+    def build(document) -> None:  # type: ignore[no-untyped-def]
+        document.add_paragraph("1\tScope")
+        para = document.add_paragraph("This policy   applies\tto all")
+        para.add_run().add_break()
+        para.add_run("branch   staff.   ")
+        document.add_paragraph("   ")
+        document.add_paragraph("2 Training — Staff complete AML training yearly.")
+
+    clauses = split_into_clauses(
+        [DocumentLine(text=t) for t in ("1 Scope", "This policy applies to all", "branch staff.")]
+    )
+    assert clauses[0].body == "This policy applies to all branch staff."
+
+    with TestClient(app) as client:
+        response = client.post("/parse", files={"file": ("ws.docx", _docx_bytes(build), "")})
+
+    assert response.status_code == 200, response.text
+    parsed = response.json()["clauses"]
+    assert [(c["section_no"], c["heading"]) for c in parsed] == [
+        ("1", "Scope"),
+        ("2", "Training"),
+    ]
+    assert parsed[0]["body"] == "This policy applies to all branch staff."
+    assert parsed[1]["body"] == "Staff complete AML training yearly."
+
+
+def test_parse_pdf_two_column_layout_keeps_clauses_separate_and_ordered() -> None:
+    """Text placed in left then right column parses into distinct, ordered clauses."""
+    import fitz
+
+    with fitz.open() as pdf:
+        page = pdf.new_page(width=595, height=842)
+        left = fitz.Rect(40, 60, 280, 400)
+        right = fitz.Rect(315, 60, 555, 400)
+        page.insert_textbox(
+            left,
+            "1 Scope\nThis policy covers all branches.\n\n"
+            "2 Onboarding\nVerify the CNIC before opening an account.",
+            fontsize=10,
+        )
+        page.insert_textbox(
+            right,
+            "3 Monitoring\nReview alerts within 2 business days.\n\n"
+            "4 Reporting\nFile an STR with the FMU when suspicion remains.",
+            fontsize=10,
+        )
+        page.insert_text((280, 820), "Page 1 of 1", fontsize=8)
+        data = pdf.tobytes()
+
+    with TestClient(app) as client:
+        response = client.post("/parse", files={"file": ("columns.pdf", data, "application/pdf")})
+
+    assert response.status_code == 200, response.text
+    parsed = response.json()["clauses"]
+    assert [c["section_no"] for c in parsed] == ["1", "2", "3", "4"]
+    assert [c["heading"] for c in parsed] == ["Scope", "Onboarding", "Monitoring", "Reporting"]
+    assert parsed[2]["body"] == "Review alerts within 2 business days."
+    assert all("Page 1" not in c["body"] for c in parsed)
