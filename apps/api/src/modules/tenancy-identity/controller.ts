@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import type { LoginRequest, LoginResponse } from '@synaprule/shared';
 import { UnauthorizedError } from '../../shared/errors/app-error.js';
+import { getAllowedMenusForRole } from './middleware.js';
 import type { TenancyIdentityService } from './service.js';
 import { SESSION_COOKIE_NAME } from './session-store.js';
 
@@ -12,7 +13,7 @@ export interface TenancyIdentityControllerOptions {
 }
 
 /**
- * HTTP controller for `/auth/login`, `/auth/logout`, and `/auth/me` (`/me`).
+ * HTTP controller for `/auth/*`, `/me`, `/tenants/*`, and `/users`.
  */
 export class TenancyIdentityController {
   constructor(private readonly options: TenancyIdentityControllerOptions) {}
@@ -65,7 +66,44 @@ export class TenancyIdentityController {
       if (!req.auth) {
         throw new UnauthorizedError('Authentication required');
       }
-      res.status(200).json({ user: req.auth.user });
+      res.status(200).json({
+        user: req.auth.user,
+        allowedMenus: getAllowedMenusForRole(req.auth.user.role),
+      });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public listTenants = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const items = await this.options.service.listTenants();
+      res.status(200).json({ items });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public getTenant = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const tenantId = req.params.tenantId;
+      if (!tenantId) {
+        throw new UnauthorizedError('Tenant identifier required');
+      }
+      const tenant = await this.options.service.getTenantById(tenantId);
+      res.status(200).json({ tenant });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public listUsers = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) {
+        throw new UnauthorizedError('Authentication required');
+      }
+      const items = await this.options.service.listUsersByTenant(req.auth.user.tenantId);
+      res.status(200).json({ items });
     } catch (err) {
       next(err);
     }

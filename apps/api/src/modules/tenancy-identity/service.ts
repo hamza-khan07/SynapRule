@@ -8,8 +8,15 @@ import {
   createDomainEvent,
   type AuthUserDto,
   type DomainEventBusPort,
+  type TenantDto,
+  type UserDto,
 } from '@synaprule/shared';
-import { AppError, ForbiddenError, UnauthorizedError } from '../../shared/errors/app-error.js';
+import {
+  AppError,
+  ForbiddenError,
+  NotFoundError,
+  UnauthorizedError,
+} from '../../shared/errors/app-error.js';
 import type { ActiveAuthUserRecord, TenancyIdentityRepository } from './repository.js';
 import type { SessionStore } from './session-store.js';
 
@@ -256,5 +263,21 @@ export class TenancyIdentityService {
 
   public async logout(sessionId: string): Promise<void> {
     await this.deps.sessionStore.deleteSession(sessionId);
+  }
+
+  public async listTenants(): Promise<TenantDto[]> {
+    return this.deps.repository.listTenants();
+  }
+
+  public async getTenantById(tenantId: string): Promise<TenantDto> {
+    const tenant = await this.deps.repository.getTenantById(tenantId);
+    if (!tenant) {
+      throw new NotFoundError('Tenant not found');
+    }
+    return tenant;
+  }
+
+  public async listUsersByTenant(tenantId: string): Promise<UserDto[]> {
+    return this.deps.repository.listUsersByTenant(tenantId);
   }
 }

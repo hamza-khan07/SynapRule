@@ -2,6 +2,13 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.9-rbac] - 2026-12-06
+### Added
+- Added `requireTenant` cross-tenant/platform boundary middleware, standalone `requireRole`, and `ROLE_ALLOWED_MENUS` (`getAllowedMenusForRole`) in [`apps/api/src/modules/tenancy-identity/middleware.ts`](apps/api/src/modules/tenancy-identity/middleware.ts) (`FR-C.3`, `SE-02`, `SE-03`).
+- Applied `authenticate`, `requireTenant`, and `requireRole` guards across `/api/v1/auth/logout`, `/api/v1/auth/me`, `/api/v1/me` (returning role-filtered `allowedMenus`), `GET /api/v1/tenants`, `GET /api/v1/tenants/:tenantId`, and `GET /api/v1/users` in [`apps/api/src/modules/tenancy-identity/routes.ts`](apps/api/src/modules/tenancy-identity/routes.ts) and [`apps/api/src/app.ts`](apps/api/src/app.ts).
+- Added [`apps/api/tests/unit/rbac.test.ts`](apps/api/tests/unit/rbac.test.ts) testing allowed vs forbidden access across all 7 `RoleName` roles, cross-tenant `tenantId` / `X-Tenant-Id` rejection, and role-filtered `allowedMenus`.
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) with RBAC & tenant guard status.
+
 ## [0.1.8-auth] - 2026-12-06
 ### Added
 - Implemented `tenancy-identity` authentication, lockout, and sliding sessions (`FR-C.1`, `FR-C.2`, `FR-C.3`, `SE-11`, `UC-01`):

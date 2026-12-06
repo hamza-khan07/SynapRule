@@ -7,8 +7,11 @@ import {
   DomainEventTypes,
   Language,
   RoleName,
+  SectorType,
   TenantStatus,
   type DomainEvent,
+  type TenantDto,
+  type UserDto,
 } from '@synaprule/shared';
 import { createApp } from '../../src/app.js';
 import { errorHandler } from '../../src/shared/middleware/index.js';
@@ -94,6 +97,51 @@ class FakeTenancyRepository implements TenancyIdentityRepository {
       tokenVersion: this.user.tokenVersion,
       isActive: this.user.isActive,
     };
+  }
+
+  public async listTenants(): Promise<TenantDto[]> {
+    return [
+      {
+        id: TENANT_ID,
+        name: 'Demo Bank',
+        slug: 'demo-bank',
+        domain: 'demobank.synaprule.local',
+        sector: SectorType.BANKING,
+        status: TenantStatus.ACTIVE,
+        confidenceThreshold: 0.7,
+        budgetDaily: 10,
+        budgetMonthly: 200,
+        dataSovereign: false,
+        createdAt: '2026-12-06T00:00:00.000Z',
+        updatedAt: '2026-12-06T00:00:00.000Z',
+      },
+    ];
+  }
+
+  public async getTenantById(tenantId: string): Promise<TenantDto | null> {
+    const tenants = await this.listTenants();
+    return tenants.find((t) => t.id === tenantId) ?? null;
+  }
+
+  public async listUsersByTenant(tenantId: string): Promise<UserDto[]> {
+    if (tenantId !== this.user.tenantId) {
+      return [];
+    }
+    return [
+      {
+        id: this.user.id,
+        tenantId: this.user.tenantId,
+        email: this.user.email,
+        fullName: this.fullName,
+        role: this.user.roleName,
+        teamId: this.teamId,
+        language: this.language,
+        isActive: this.user.isActive,
+        lockedUntil: this.user.lockedUntil ? this.user.lockedUntil.toISOString() : null,
+        createdAt: '2026-12-06T00:00:00.000Z',
+        updatedAt: '2026-12-06T00:00:00.000Z',
+      },
+    ];
   }
 }
 

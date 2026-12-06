@@ -1,5 +1,13 @@
 import type { PrismaClient } from '@prisma/client';
-import { Language, RoleName, type AuthUserDto } from '@synaprule/shared';
+import {
+  Language,
+  RoleName,
+  SectorType,
+  TenantStatus,
+  type AuthUserDto,
+  type TenantDto,
+  type UserDto,
+} from '@synaprule/shared';
 import { withTenantTransaction, type TenantDbOptions } from '../../shared/db/prisma.js';
 
 export interface AuthLookupUserRow {
@@ -31,6 +39,9 @@ export interface TenancyIdentityRepository {
   ): Promise<void>;
   resetLoginFailures(tenantId: string, userId: string): Promise<void>;
   getActiveUserById(tenantId: string, userId: string): Promise<ActiveAuthUserRecord | null>;
+  listTenants(): Promise<TenantDto[]>;
+  getTenantById(tenantId: string): Promise<TenantDto | null>;
+  listUsersByTenant(tenantId: string): Promise<UserDto[]>;
 }
 
 interface RawAuthLookupRow {
@@ -166,6 +177,76 @@ export class PrismaTenancyIdentityRepository implements TenancyIdentityRepositor
           tokenVersion: user.tokenVersion,
           isActive: user.isActive,
         };
+      },
+      this.dbOptions,
+    );
+  }
+
+  public async listTenants(): Promise<TenantDto[]> {
+    const tenants = await this.prisma.tenant.findMany({
+      orderBy: { createdAt: 'asc' },
+    });
+    return tenants.map((tenant) => ({
+      id: tenant.id,
+      name: tenant.name,
+      slug: tenant.slug,
+      domain: tenant.domain,
+      sector: tenant.sector as SectorType,
+      status: tenant.status as TenantStatus,
+      confidenceThreshold: tenant.confidenceThreshold,
+      budgetDaily: Number(tenant.budgetDaily),
+      budgetMonthly: Number(tenant.budgetMonthly),
+      dataSovereign: tenant.dataSovereign,
+      createdAt: tenant.createdAt.toISOString(),
+      updatedAt: tenant.updatedAt.toISOString(),
+    }));
+  }
+
+  public async getTenantById(tenantId: string): Promise<TenantDto | null> {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+    });
+    if (!tenant) {
+      return null;
+    }
+    return {
+      id: tenant.id,
+      name: tenant.name,
+      slug: tenant.slug,
+      domain: tenant.domain,
+      sector: tenant.sector as SectorType,
+      status: tenant.status as TenantStatus,
+      confidenceThreshold: tenant.confidenceThreshold,
+      budgetDaily: Number(tenant.budgetDaily),
+      budgetMonthly: Number(tenant.budgetMonthly),
+      dataSovereign: tenant.dataSovereign,
+      createdAt: tenant.createdAt.toISOString(),
+      updatedAt: tenant.updatedAt.toISOString(),
+    };
+  }
+
+  public async listUsersByTenant(tenantId: string): Promise<UserDto[]> {
+    return withTenantTransaction(
+      this.prisma,
+      tenantId,
+      async (tx) => {
+        const users = await tx.user.findMany({
+          include: { role: { select: { name: true } } },
+          orderBy: { createdAt: 'asc' },
+        });
+        return users.map((user) => ({
+          id: user.id,
+          tenantId: user.tenantId,
+          email: user.email,
+          fullName: user.fullName,
+          role: user.role.name as RoleName,
+          teamId: user.teamId,
+          language: user.language as Language,
+          isActive: user.isActive,
+          lockedUntil: user.lockedUntil ? user.lockedUntil.toISOString() : null,
+          createdAt: user.createdAt.toISOString(),
+          updatedAt: user.updatedAt.toISOString(),
+        }));
       },
       this.dbOptions,
     );

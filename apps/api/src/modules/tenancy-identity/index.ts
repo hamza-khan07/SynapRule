@@ -3,7 +3,17 @@ import type { RequestHandler, Router } from 'express';
 import type { DomainEventBusPort } from '@synaprule/shared';
 import type { TenantDbOptions } from '../../shared/db/prisma.js';
 import { TenancyIdentityController } from './controller.js';
-import { createAuthMiddleware, type AuthMiddleware } from './middleware.js';
+import {
+  PLATFORM_TENANT_SLUG,
+  ROLE_ALLOWED_MENUS,
+  createAuthMiddleware,
+  getAllowedMenusForRole,
+  requireRole,
+  requireTenant,
+  type AuthMiddleware,
+  type NavigationMenuKey,
+  type RequireTenantOptions,
+} from './middleware.js';
 import { PrismaTenancyIdentityRepository, type TenancyIdentityRepository } from './repository.js';
 import { createTenancyIdentityRouter } from './routes.js';
 import { TenancyIdentityService, type AuthenticatedPrincipal } from './service.js';
@@ -16,10 +26,17 @@ import {
 
 export {
   InMemorySessionStore,
+  PLATFORM_TENANT_SLUG,
+  ROLE_ALLOWED_MENUS,
   RedisSessionStore,
   SESSION_COOKIE_NAME,
+  getAllowedMenusForRole,
+  requireRole,
+  requireTenant,
   type AuthenticatedPrincipal,
   type AuthMiddleware,
+  type NavigationMenuKey,
+  type RequireTenantOptions,
   type SessionStore,
   type TenancyIdentityRepository,
 };
@@ -38,10 +55,13 @@ export interface CreateTenancyIdentityModuleOptions {
 
 export interface TenancyIdentityModule {
   authRouter: Router;
+  tenantsRouter: Router;
+  usersRouter: Router;
   meMiddleware: RequestHandler;
   meController: RequestHandler;
   authenticate: AuthMiddleware['authenticate'];
   requireRole: AuthMiddleware['requireRole'];
+  requireTenant: AuthMiddleware['requireTenant'];
   service: TenancyIdentityService;
 }
 
@@ -78,14 +98,20 @@ export function createTenancyIdentityModule(
     cookieSecure: options.cookieSecure,
   });
 
-  const { authRouter } = createTenancyIdentityRouter(controller, middleware);
+  const { authRouter, tenantsRouter, usersRouter } = createTenancyIdentityRouter(
+    controller,
+    middleware,
+  );
 
   return {
     authRouter,
+    tenantsRouter,
+    usersRouter,
     meMiddleware: middleware.authenticate,
     meController: controller.me,
     authenticate: middleware.authenticate,
     requireRole: middleware.requireRole,
+    requireTenant: middleware.requireTenant,
     service,
   };
 }

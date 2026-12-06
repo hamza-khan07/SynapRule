@@ -10,7 +10,15 @@ export interface CreateAppOptions {
   webOrigin?: string;
   eventBus?: DomainEventBus;
   checkDatabase?: () => Promise<boolean>;
-  tenancyIdentity?: Pick<TenancyIdentityModule, 'authRouter' | 'authenticate' | 'meController'>;
+  tenancyIdentity?: Pick<
+    TenancyIdentityModule,
+    | 'authRouter'
+    | 'tenantsRouter'
+    | 'usersRouter'
+    | 'authenticate'
+    | 'requireTenant'
+    | 'meController'
+  >;
 }
 
 /**
@@ -75,9 +83,12 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   if (options.tenancyIdentity) {
     app.use('/api/v1/auth', options.tenancyIdentity.authRouter);
+    app.use('/api/v1/tenants', options.tenancyIdentity.tenantsRouter);
+    app.use('/api/v1/users', options.tenancyIdentity.usersRouter);
     app.get(
       '/api/v1/me',
       options.tenancyIdentity.authenticate,
+      options.tenancyIdentity.requireTenant(),
       options.tenancyIdentity.meController,
     );
   }
