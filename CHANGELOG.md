@@ -2,6 +2,17 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.8-auth] - 2026-12-06
+### Added
+- Implemented `tenancy-identity` authentication, lockout, and sliding sessions (`FR-C.1`, `FR-C.2`, `FR-C.3`, `SE-11`, `UC-01`):
+  - Pre-auth `auth_lookup_user` and tenant-scoped `withTenantTransaction` user repository in [`apps/api/src/modules/tenancy-identity/repository.ts`](apps/api/src/modules/tenancy-identity/repository.ts).
+  - `RedisSessionStore` (using `SET EX`, `GETEX`, `DEL` for 30-min sliding TTL) and `InMemorySessionStore` in [`apps/api/src/modules/tenancy-identity/session-store.ts`](apps/api/src/modules/tenancy-identity/session-store.ts).
+  - `TenancyIdentityService` with bcrypt verification, 5-attempt 15-minute lockout, `tokenVersion` verification, JWT signing, logout, and `AUTH_LOGIN_SUCCEEDED` / `AUTH_LOGIN_FAILED` / `AUTH_ACCOUNT_LOCKED` event emission in [`apps/api/src/modules/tenancy-identity/service.ts`](apps/api/src/modules/tenancy-identity/service.ts).
+  - Passport-JWT `httpOnly` cookie strategy (`authenticate`, `requireRole`) in [`apps/api/src/modules/tenancy-identity/middleware.ts`](apps/api/src/modules/tenancy-identity/middleware.ts).
+  - HTTP routes (`POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `GET /api/v1/me`) wired via [`apps/api/src/modules/tenancy-identity/index.ts`](apps/api/src/modules/tenancy-identity/index.ts) into [`apps/api/src/app.ts`](apps/api/src/app.ts) and [`apps/api/src/server.ts`](apps/api/src/server.ts).
+  - Unit, Supertest HTTP, and `auth_lookup_user` DB integration tests (`session-store.test.ts`, `tenancy-identity.test.ts`, `auth-lookup.test.ts`).
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) (`FR-C.1`/`FR-C.2` marked `Tested`; `FR-C.3` and `UC-01` marked `In progress`).
+
 ## [0.1.7-seed] - 2026-12-06
 ### Added
 - Implemented idempotent database seed script in [`apps/api/prisma/seed.ts`](apps/api/prisma/seed.ts):

@@ -2,6 +2,7 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express, type Request, type Response } from 'express';
 import helmet from 'helmet';
+import type { TenancyIdentityModule } from './modules/tenancy-identity/index.js';
 import { DomainEventBus } from './shared/events/bus.js';
 import { errorHandler, notFoundHandler, requestIdMiddleware } from './shared/middleware/index.js';
 
@@ -9,11 +10,12 @@ export interface CreateAppOptions {
   webOrigin?: string;
   eventBus?: DomainEventBus;
   checkDatabase?: () => Promise<boolean>;
+  tenancyIdentity?: Pick<TenancyIdentityModule, 'authRouter' | 'authenticate' | 'meController'>;
 }
 
 /**
  * Configures the Express modular-monolith gateway with security headers,
- * `X-Request-Id` tracing, `/api/v1/health`, and sanitized error handling.
+ * `X-Request-Id` tracing, `/api/v1/health`, `/api/v1/auth/*`, and sanitized error handling.
  */
 export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
@@ -70,6 +72,15 @@ export function createApp(options: CreateAppOptions = {}): Express {
       timestamp,
     });
   });
+
+  if (options.tenancyIdentity) {
+    app.use('/api/v1/auth', options.tenancyIdentity.authRouter);
+    app.get(
+      '/api/v1/me',
+      options.tenancyIdentity.authenticate,
+      options.tenancyIdentity.meController,
+    );
+  }
 
   app.use(notFoundHandler);
   app.use(errorHandler);

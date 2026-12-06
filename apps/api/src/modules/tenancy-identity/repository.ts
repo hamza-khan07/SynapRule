@@ -1,2 +1,173 @@
-// TODO(FR-C.1, FR-3.2): User/tenant/role repository + auth_lookup_user helper.
-export {};
+import type { PrismaClient } from '@prisma/client';
+import { Language, RoleName, type AuthUserDto } from '@synaprule/shared';
+import { withTenantTransaction, type TenantDbOptions } from '../../shared/db/prisma.js';
+
+export interface AuthLookupUserRow {
+  id: string;
+  tenantId: string;
+  tenantSlug: string;
+  tenantStatus: string;
+  roleName: RoleName;
+  email: string;
+  passwordHash: string;
+  isActive: boolean;
+  failedLoginAttempts: number;
+  lockedUntil: Date | null;
+  tokenVersion: number;
+}
+
+export interface ActiveAuthUserRecord extends AuthUserDto {
+  isActive: boolean;
+  tenantStatus: string;
+}
+
+export interface TenancyIdentityRepository {
+  lookupUserByEmail(email: string): Promise<AuthLookupUserRow | null>;
+  recordFailedLoginAttempt(
+    tenantId: string,
+    userId: string,
+    failedLoginAttempts: number,
+    lockedUntil: Date | null,
+  ): Promise<void>;
+  resetLoginFailures(tenantId: string, userId: string): Promise<void>;
+  getActiveUserById(tenantId: string, userId: string): Promise<ActiveAuthUserRecord | null>;
+}
+
+interface RawAuthLookupRow {
+  id: string;
+  tenant_id: string;
+  tenant_slug: string;
+  tenant_status: string;
+  role_name: string;
+  email: string;
+  password_hash: string;
+  is_active: boolean;
+  failed_login_attempts: number;
+  locked_until: Date | null;
+  token_version: number;
+}
+
+/**
+ * Prisma-backed tenancy-identity repository using `auth_lookup_user` for pre-auth
+ * email lookup and `withTenantTransaction` (`app.current_tenant`) for all tenant-scoped reads/writes.
+ */
+export class PrismaTenancyIdentityRepository implements TenancyIdentityRepository {
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly dbOptions: TenantDbOptions = {},
+  ) {}
+
+  public async lookupUserByEmail(email: string): Promise<AuthLookupUserRow | null> {
+    const rows = await this.prisma.$queryRaw<RawAuthLookupRow[]>`
+      SELECT
+        id,
+        tenant_id,
+        tenant_slug,
+        tenant_status,
+        role_name,
+        email,
+        password_hash,
+        is_active,
+        failed_login_attempts,
+        locked_until,
+        token_version
+      FROM public.auth_lookup_user(${email})
+    `;
+
+    const row = rows[0];
+    if (!row) {
+      return null;
+    }
+
+    return {
+      id: row.id,
+      tenantId: row.tenant_id,
+      tenantSlug: row.tenant_slug,
+      tenantStatus: row.tenant_status,
+      roleName: row.role_name as RoleName,
+      email: row.email,
+      passwordHash: row.password_hash,
+      isActive: row.is_active,
+      failedLoginAttempts: row.failed_login_attempts,
+      lockedUntil: row.locked_until,
+      tokenVersion: row.token_version,
+    };
+  }
+
+  public async recordFailedLoginAttempt(
+    tenantId: string,
+    userId: string,
+    failedLoginAttempts: number,
+    lockedUntil: Date | null,
+  ): Promise<void> {
+    await withTenantTransaction(
+      this.prisma,
+      tenantId,
+      async (tx) => {
+        await tx.user.update({
+          where: { id: userId },
+          data: {
+            failedLoginAttempts,
+            lockedUntil,
+          },
+        });
+      },
+      this.dbOptions,
+    );
+  }
+
+  public async resetLoginFailures(tenantId: string, userId: string): Promise<void> {
+    await withTenantTransaction(
+      this.prisma,
+      tenantId,
+      async (tx) => {
+        await tx.user.update({
+          where: { id: userId },
+          data: {
+            failedLoginAttempts: 0,
+            lockedUntil: null,
+          },
+        });
+      },
+      this.dbOptions,
+    );
+  }
+
+  public async getActiveUserById(
+    tenantId: string,
+    userId: string,
+  ): Promise<ActiveAuthUserRecord | null> {
+    return withTenantTransaction(
+      this.prisma,
+      tenantId,
+      async (tx) => {
+        const user = await tx.user.findUnique({
+          where: { id: userId },
+          include: {
+            tenant: { select: { slug: true, status: true } },
+            role: { select: { name: true } },
+          },
+        });
+
+        if (!user) {
+          return null;
+        }
+
+        return {
+          id: user.id,
+          tenantId: user.tenantId,
+          tenantSlug: user.tenant.slug,
+          tenantStatus: user.tenant.status,
+          email: user.email,
+          fullName: user.fullName,
+          role: user.role.name as RoleName,
+          teamId: user.teamId,
+          language: user.language as Language,
+          tokenVersion: user.tokenVersion,
+          isActive: user.isActive,
+        };
+      },
+      this.dbOptions,
+    );
+  }
+}

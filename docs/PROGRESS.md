@@ -17,9 +17,9 @@
 
 | FR ID | Module | Requirement Summary | Owner | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| FR-C.1 | Common | Email & password login (bcrypt cost >= 12) | Zain | Not started |
-| FR-C.2 | Common | Lock account for 15 min after 5 consecutive failed logins | Zain | Not started |
-| FR-C.3 | Common | Role & tenant RBAC authorization + role-filtered menus | Zain | Not started |
+| FR-C.1 | Common | Email & password login (bcrypt cost >= 12) | Zain | Tested |
+| FR-C.2 | Common | Lock account for 15 min after 5 consecutive failed logins | Zain | Tested |
+| FR-C.3 | Common | Role & tenant RBAC authorization + role-filtered menus | Zain | In progress |
 | FR-C.7 | Common | Record security/compliance actions in tamper-evident ledger | Zain | Not started |
 | FR-1.1 | M1 | Upload PDF/DOCX policy docs (<= 50 MB) into Policy Pack | Zain / Hamza | Not started |
 | FR-1.2 | M1 | Structure-aware clause parsing preserving section numbers/headings | Hamza | Not started |
@@ -55,7 +55,7 @@
 
 | UC ID | Use Case | Scope | Owner | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| UC-01 | Log In (email/password, lockout, 30m session) | Full (no SSO) | Zain | Not started |
+| UC-01 | Log In (email/password, lockout, 30m session) | Full (no SSO) | Zain | In progress |
 | UC-02 | Provision Tenant | Partial (no sector clone/email) | Zain | Not started |
 | UC-03 | Configure AI Governance & Budgets | Full | Zain | Not started |
 | UC-05 | Upload & Ingest Policy Pack | Partial (no injection scan/KG) | Hamza / Zain | Not started |
