@@ -2,6 +2,11 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.2.4-fixture-wrap] - 2026-12-06
+
+### Fixed (`services/ai` — PDF Fixture Typography)
+- `services/ai/tests/fixtures/sample_policy.pdf`: Wrapped clause `3.4.1` on page 2 within 72pt horizontal margins (`max_x1 = 500.5pt <= 595.0pt`) with bold section headings so the PDF renders without right-edge clipping in viewers while preserving identical parsed clauses.
+
 ## [0.2.3-policy-packs] - 2026-12-06
 
 ### Added (`services/ai` — Synthetic Demo Policy Packs)
