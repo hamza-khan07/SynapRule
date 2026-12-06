@@ -1,5 +1,11 @@
 import type { NextFunction, Request, Response } from 'express';
-import type { LoginRequest, LoginResponse } from '@synaprule/shared';
+import {
+  TenantStatus,
+  type CreateTenantRequest,
+  type LoginRequest,
+  type LoginResponse,
+  type UpdateTenantStatusRequest,
+} from '@synaprule/shared';
 import { UnauthorizedError } from '../../shared/errors/app-error.js';
 import { getAllowedMenusForRole } from './middleware.js';
 import type { TenancyIdentityService } from './service.js';
@@ -91,6 +97,84 @@ export class TenancyIdentityController {
         throw new UnauthorizedError('Tenant identifier required');
       }
       const tenant = await this.options.service.getTenantById(tenantId);
+      res.status(200).json({ tenant });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public createTenant = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) {
+        throw new UnauthorizedError('Authentication required');
+      }
+      const body = req.body as CreateTenantRequest;
+      const created = await this.options.service.createTenant(req.auth.user, body);
+      res.status(201).json(created);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public suspendTenant = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) {
+        throw new UnauthorizedError('Authentication required');
+      }
+      const tenantId = req.params.tenantId!;
+      const body = (req.body as { reason?: string } | undefined) ?? {};
+      const tenant = await this.options.service.updateTenantStatus(
+        req.auth.user,
+        tenantId,
+        TenantStatus.SUSPENDED,
+        body.reason,
+      );
+      res.status(200).json({ tenant });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public reactivateTenant = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      if (!req.auth) {
+        throw new UnauthorizedError('Authentication required');
+      }
+      const tenantId = req.params.tenantId!;
+      const body = (req.body as { reason?: string } | undefined) ?? {};
+      const tenant = await this.options.service.updateTenantStatus(
+        req.auth.user,
+        tenantId,
+        TenantStatus.ACTIVE,
+        body.reason,
+      );
+      res.status(200).json({ tenant });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public updateTenantStatus = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      if (!req.auth) {
+        throw new UnauthorizedError('Authentication required');
+      }
+      const tenantId = req.params.tenantId!;
+      const body = req.body as UpdateTenantStatusRequest;
+      const tenant = await this.options.service.updateTenantStatus(
+        req.auth.user,
+        tenantId,
+        body.status,
+        body.reason,
+      );
       res.status(200).json({ tenant });
     } catch (err) {
       next(err);

@@ -7,22 +7,31 @@ import {
   TenantStatus,
   createDomainEvent,
   type AuthUserDto,
+  type CreateTenantRequest,
   type DomainEventBusPort,
   type TenantDto,
   type UserDto,
 } from '@synaprule/shared';
 import {
   AppError,
+  BadRequestError,
+  ConflictError,
   ForbiddenError,
   NotFoundError,
   UnauthorizedError,
 } from '../../shared/errors/app-error.js';
-import type { ActiveAuthUserRecord, TenancyIdentityRepository } from './repository.js';
+import { PLATFORM_TENANT_SLUG } from './middleware.js';
+import type {
+  ActiveAuthUserRecord,
+  CreateTenantWithAdminResult,
+  TenancyIdentityRepository,
+} from './repository.js';
 import type { SessionStore } from './session-store.js';
 
 export const MAX_FAILED_LOGIN_ATTEMPTS = 5;
 export const LOCKOUT_DURATION_MINUTES = 15;
 export const DEFAULT_SESSION_INACTIVITY_MINUTES = 30;
+export const PASSWORD_BCRYPT_COST = 12;
 const JWT_MAX_LIFETIME_SECONDS = 12 * 60 * 60;
 
 // Constant-time dummy bcrypt cost-12 hash used when an email is not found.
@@ -279,5 +288,93 @@ export class TenancyIdentityService {
 
   public async listUsersByTenant(tenantId: string): Promise<UserDto[]> {
     return this.deps.repository.listUsersByTenant(tenantId);
+  }
+
+  public async createTenant(
+    actor: AuthUserDto,
+    input: CreateTenantRequest,
+  ): Promise<CreateTenantWithAdminResult> {
+    if (input.slug === PLATFORM_TENANT_SLUG) {
+      throw new BadRequestError(
+        'Reserved slug "platform" cannot be created',
+        undefined,
+        'RESERVED_SLUG',
+      );
+    }
+
+    const adminPasswordHash = await bcrypt.hash(input.adminPassword, PASSWORD_BCRYPT_COST);
+    const created = await this.deps.repository.createTenantWithAdmin({
+      name: input.name,
+      slug: input.slug,
+      domain: input.domain,
+      sector: input.sector,
+      budgetDaily: input.budgetDaily,
+      budgetMonthly: input.budgetMonthly,
+      confidenceThreshold: input.confidenceThreshold,
+      dataSovereign: input.dataSovereign,
+      adminEmail: input.adminEmail,
+      adminName: input.adminName,
+      adminPasswordHash,
+    });
+
+    await this.deps.eventBus.publish(
+      createDomainEvent({
+        type: DomainEventTypes.TENANT_CREATED,
+        tenantId: actor.tenantId,
+        actorUserId: actor.id,
+        payload: {
+          createdTenantId: created.tenant.id,
+          slug: created.tenant.slug,
+          domain: created.tenant.domain,
+        },
+      }),
+    );
+
+    return created;
+  }
+
+  public async updateTenantStatus(
+    actor: AuthUserDto,
+    targetTenantId: string,
+    newStatus: TenantStatus,
+    reason?: string,
+  ): Promise<TenantDto> {
+    const existing = await this.deps.repository.getTenantById(targetTenantId);
+    if (!existing) {
+      throw new NotFoundError('Tenant not found');
+    }
+
+    if (existing.slug === PLATFORM_TENANT_SLUG && newStatus === TenantStatus.SUSPENDED) {
+      throw new BadRequestError(
+        'Cannot suspend the platform system tenant',
+        undefined,
+        'PLATFORM_TENANT_IMMUTABLE',
+      );
+    }
+
+    if (existing.status === newStatus) {
+      throw new ConflictError(`Tenant is already ${newStatus}`, undefined, 'INVALID_TENANT_STATUS');
+    }
+
+    const updated = await this.deps.repository.updateTenantStatus(targetTenantId, newStatus);
+    if (!updated) {
+      throw new NotFoundError('Tenant not found');
+    }
+
+    await this.deps.eventBus.publish(
+      createDomainEvent({
+        type: DomainEventTypes.TENANT_STATUS_CHANGED,
+        tenantId: actor.tenantId,
+        actorUserId: actor.id,
+        payload: {
+          targetTenantId: updated.id,
+          previousStatus: existing.status,
+          newStatus: updated.status,
+          ...(reason !== undefined ? { reason } : {}),
+        },
+      }),
+    );
+
+    return updated;
   }
 }

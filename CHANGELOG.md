@@ -2,6 +2,15 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.11-tenant-lifecycle] - 2026-12-06
+### Added
+- Implemented Platform Super Admin tenant provisioning and lifecycle endpoints (`FR-3.1`, `UC-02`) in `tenancy-identity`:
+  - `POST /api/v1/tenants` (creates tenant + bcrypt-hashed `TENANT_ADMIN` inside a transaction with `app.current_tenant` set, rejecting duplicate slug/domain/email and reserved `'platform'` slug) in [`apps/api/src/modules/tenancy-identity/repository.ts`](apps/api/src/modules/tenancy-identity/repository.ts) and [`apps/api/src/modules/tenancy-identity/service.ts`](apps/api/src/modules/tenancy-identity/service.ts).
+  - `POST /api/v1/tenants/:tenantId/suspend`, `POST /api/v1/tenants/:tenantId/reactivate`, and `PATCH /api/v1/tenants/:tenantId/status` in [`apps/api/src/modules/tenancy-identity/routes.ts`](apps/api/src/modules/tenancy-identity/routes.ts) and [`apps/api/src/modules/tenancy-identity/controller.ts`](apps/api/src/modules/tenancy-identity/controller.ts).
+  - Emits `TENANT_CREATED` and `TENANT_STATUS_CHANGED` (`TENANT_SUSPENDED` / `TENANT_REACTIVATED`) events recorded to the audit ledger, while blocking suspended-tenant logins and active sessions.
+  - Added Supertest + ledger event lifecycle tests in [`apps/api/tests/unit/tenant-lifecycle.test.ts`](apps/api/tests/unit/tenant-lifecycle.test.ts).
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) (`FR-3.1` marked `Tested`; `UC-02` marked `In progress`).
+
 ## [0.1.10-audit-ledger] - 2026-12-06
 ### Added
 - Implemented `oversight-audit` tamper-evident audit ledger per SRDS `Algorithm 3` (`FR-C.7`, `FR-7.1`, `FR-7.2`, `ADR-006`, `SE-07`):

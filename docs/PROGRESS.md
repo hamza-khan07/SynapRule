@@ -12,6 +12,7 @@
 - **Database Seed (`apps/api/prisma/seed.ts`)**: Tested (idempotent seed for global roles, `'platform'` system tenant + Super Admin, Demo Bank users, and Demo Law Firm users using `SEED_*` env vars and bcrypt cost `12`; verified by running `pnpm db:seed` twice against Neon PostgreSQL).
 - **Tenancy-Identity RBAC & Tenant Guards (`apps/api/src/modules/tenancy-identity`)**: Tested (implemented `requireRole`, `requireTenant` cross-tenant/platform checks, and `ROLE_ALLOWED_MENUS` on `/api/v1/auth/*`, `/api/v1/me`, `/api/v1/tenants*`, and `/api/v1/users`; verified allowed vs forbidden across all 7 roles).
 - **Tamper-Evident Audit Ledger (`apps/api/src/modules/oversight-audit`)**: Tested (implemented SRDS `Algorithm 3` `SERIALIZABLE` append with `pg_advisory_xact_lock`, SHA-256 hash chain, PII/secret payload redaction, Merkle `ledger_checkpoint` every 1,000 entries, `DomainEventBus` subscriber, and `GET /api/v1/audit/ledger/verify`; verified via unit tests and PostgreSQL tamper + `app_user` `UPDATE`/`DELETE` failure integration tests).
+- **Super Admin Tenant Provisioning & Status (`apps/api/src/modules/tenancy-identity`)**: Tested (implemented `POST /api/v1/tenants`, `POST /api/v1/tenants/:tenantId/suspend`, `POST /api/v1/tenants/:tenantId/reactivate`, and `PATCH /api/v1/tenants/:tenantId/status` with `TENANT_CREATED`/`TENANT_SUSPENDED`/`TENANT_REACTIVATED` ledger events and suspended-tenant login/session blocking).
 
 ---
 
@@ -29,7 +30,7 @@
 | FR-1.4 | M1 | Hybrid search (`tsvector` + `pgvector` cosine) + cross-encoder re-ranking returning top-k clauses | Hamza | Not started |
 | FR-1.5 | M1 | Urdu / Roman-Urdu queries retrieving English clauses | Hamza | Not started |
 | FR-1.8 | M1 | Display document processing status & errors | Zain | Not started |
-| FR-3.1 | M3 | Platform Super Admin create/suspend/reactivate tenants | Zain | Not started |
+| FR-3.1 | M3 | Platform Super Admin create/suspend/reactivate tenants | Zain | Tested |
 | FR-3.2 | M3 | PostgreSQL RLS (`FORCE ROW LEVEL SECURITY`) on all tenant tables | Zain | Tested |
 | FR-3.5 | M3 | Visual condition-action rule builder (`json-logic-js`) | Zain | Not started |
 | FR-3.6 | M3 | Compile English/Urdu rule into JSON-Logic + validate for human review | Zain | Not started |
@@ -58,7 +59,7 @@
 | UC ID | Use Case | Scope | Owner | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | UC-01 | Log In (email/password, lockout, 30m session) | Full (no SSO) | Zain | In progress |
-| UC-02 | Provision Tenant | Partial (no sector clone/email) | Zain | Not started |
+| UC-02 | Provision Tenant | Partial (no sector clone/email) | Zain | In progress |
 | UC-03 | Configure AI Governance & Budgets | Full | Zain | Not started |
 | UC-05 | Upload & Ingest Policy Pack | Partial (no injection scan/KG) | Hamza / Zain | Not started |
 | UC-07 | Author Compliance Rule | Full | Zain | Not started |

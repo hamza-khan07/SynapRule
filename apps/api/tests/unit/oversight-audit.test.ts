@@ -197,6 +197,10 @@ describe('oversight-audit merkle, redaction, subscriber, and verify endpoint', (
       },
       listTenants: async () => [],
       getTenantById: async () => null,
+      createTenantWithAdmin: async () => {
+        throw new Error('Not used');
+      },
+      updateTenantStatus: async () => null,
       listUsersByTenant: async () => [],
     };
 

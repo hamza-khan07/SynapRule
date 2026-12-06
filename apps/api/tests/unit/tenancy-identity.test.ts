@@ -23,6 +23,8 @@ import {
 import type {
   ActiveAuthUserRecord,
   AuthLookupUserRow,
+  CreateTenantWithAdminInput,
+  CreateTenantWithAdminResult,
   TenancyIdentityRepository,
 } from '../../src/modules/tenancy-identity/repository.js';
 import { DomainEventBus } from '../../src/shared/events/bus.js';
@@ -121,6 +123,16 @@ class FakeTenancyRepository implements TenancyIdentityRepository {
   public async getTenantById(tenantId: string): Promise<TenantDto | null> {
     const tenants = await this.listTenants();
     return tenants.find((t) => t.id === tenantId) ?? null;
+  }
+
+  public async createTenantWithAdmin(
+    _input: CreateTenantWithAdminInput,
+  ): Promise<CreateTenantWithAdminResult> {
+    throw new Error('Not implemented in FakeTenancyRepository');
+  }
+
+  public async updateTenantStatus(): Promise<TenantDto | null> {
+    return null;
   }
 
   public async listUsersByTenant(tenantId: string): Promise<UserDto[]> {

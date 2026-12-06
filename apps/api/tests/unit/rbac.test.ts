@@ -18,6 +18,8 @@ import {
 import type {
   ActiveAuthUserRecord,
   AuthLookupUserRow,
+  CreateTenantWithAdminInput,
+  CreateTenantWithAdminResult,
   TenancyIdentityRepository,
 } from '../../src/modules/tenancy-identity/repository.js';
 import { DomainEventBus } from '../../src/shared/events/bus.js';
@@ -197,6 +199,16 @@ class MultiRoleMemoryRepository implements TenancyIdentityRepository {
 
   public async getTenantById(tenantId: string): Promise<TenantDto | null> {
     return this.tenants.find((t) => t.id === tenantId) ?? null;
+  }
+
+  public async createTenantWithAdmin(
+    _input: CreateTenantWithAdminInput,
+  ): Promise<CreateTenantWithAdminResult> {
+    throw new Error('Not implemented in MultiRoleMemoryRepository');
+  }
+
+  public async updateTenantStatus(): Promise<TenantDto | null> {
+    return null;
   }
 
   public async listUsersByTenant(tenantId: string): Promise<UserDto[]> {

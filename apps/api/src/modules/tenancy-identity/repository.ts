@@ -1,4 +1,5 @@
-import type { PrismaClient } from '@prisma/client';
+import crypto from 'node:crypto';
+import { Prisma, type PrismaClient } from '@prisma/client';
 import {
   Language,
   RoleName,
@@ -9,6 +10,7 @@ import {
   type UserDto,
 } from '@synaprule/shared';
 import { withTenantTransaction, type TenantDbOptions } from '../../shared/db/prisma.js';
+import { ConflictError } from '../../shared/errors/app-error.js';
 
 export interface AuthLookupUserRow {
   id: string;
@@ -29,6 +31,25 @@ export interface ActiveAuthUserRecord extends AuthUserDto {
   tenantStatus: string;
 }
 
+export interface CreateTenantWithAdminInput {
+  name: string;
+  slug: string;
+  domain: string;
+  sector: SectorType;
+  budgetDaily: number;
+  budgetMonthly: number;
+  confidenceThreshold: number;
+  dataSovereign: boolean;
+  adminEmail: string;
+  adminName: string;
+  adminPasswordHash: string;
+}
+
+export interface CreateTenantWithAdminResult {
+  tenant: TenantDto;
+  adminUser: UserDto;
+}
+
 export interface TenancyIdentityRepository {
   lookupUserByEmail(email: string): Promise<AuthLookupUserRow | null>;
   recordFailedLoginAttempt(
@@ -41,6 +62,8 @@ export interface TenancyIdentityRepository {
   getActiveUserById(tenantId: string, userId: string): Promise<ActiveAuthUserRecord | null>;
   listTenants(): Promise<TenantDto[]>;
   getTenantById(tenantId: string): Promise<TenantDto | null>;
+  createTenantWithAdmin(input: CreateTenantWithAdminInput): Promise<CreateTenantWithAdminResult>;
+  updateTenantStatus(tenantId: string, status: TenantStatus): Promise<TenantDto | null>;
   listUsersByTenant(tenantId: string): Promise<UserDto[]>;
 }
 
@@ -222,6 +245,121 @@ export class PrismaTenancyIdentityRepository implements TenancyIdentityRepositor
       dataSovereign: tenant.dataSovereign,
       createdAt: tenant.createdAt.toISOString(),
       updatedAt: tenant.updatedAt.toISOString(),
+    };
+  }
+
+  public async createTenantWithAdmin(
+    input: CreateTenantWithAdminInput,
+  ): Promise<CreateTenantWithAdminResult> {
+    const newTenantId = crypto.randomUUID();
+    const localRole = this.dbOptions.localRole;
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        if (localRole !== undefined) {
+          await tx.$executeRawUnsafe(`SET LOCAL ROLE "${localRole}"`);
+        }
+
+        const adminRole = await tx.role.findUnique({
+          where: { name: RoleName.TENANT_ADMIN },
+          select: { id: true },
+        });
+        if (!adminRole) {
+          throw new Error('TENANT_ADMIN role is not seeded');
+        }
+
+        const tenant = await tx.tenant.create({
+          data: {
+            id: newTenantId,
+            name: input.name,
+            slug: input.slug,
+            domain: input.domain.toLowerCase(),
+            sector: input.sector,
+            status: TenantStatus.ACTIVE,
+            budgetDaily: input.budgetDaily,
+            budgetMonthly: input.budgetMonthly,
+            confidenceThreshold: input.confidenceThreshold,
+            dataSovereign: input.dataSovereign,
+          },
+        });
+
+        await tx.$executeRaw`SELECT set_config('app.current_tenant', ${tenant.id}, true)`;
+
+        const adminUser = await tx.user.create({
+          data: {
+            tenantId: tenant.id,
+            roleId: adminRole.id,
+            email: input.adminEmail.toLowerCase(),
+            fullName: input.adminName,
+            passwordHash: input.adminPasswordHash,
+            language: Language.EN,
+            isActive: true,
+          },
+        });
+
+        return {
+          tenant: {
+            id: tenant.id,
+            name: tenant.name,
+            slug: tenant.slug,
+            domain: tenant.domain,
+            sector: tenant.sector as SectorType,
+            status: tenant.status as TenantStatus,
+            confidenceThreshold: tenant.confidenceThreshold,
+            budgetDaily: Number(tenant.budgetDaily),
+            budgetMonthly: Number(tenant.budgetMonthly),
+            dataSovereign: tenant.dataSovereign,
+            createdAt: tenant.createdAt.toISOString(),
+            updatedAt: tenant.updatedAt.toISOString(),
+          },
+          adminUser: {
+            id: adminUser.id,
+            tenantId: adminUser.tenantId,
+            email: adminUser.email,
+            fullName: adminUser.fullName,
+            role: RoleName.TENANT_ADMIN,
+            teamId: adminUser.teamId,
+            language: adminUser.language as Language,
+            isActive: adminUser.isActive,
+            lockedUntil: adminUser.lockedUntil ? adminUser.lockedUntil.toISOString() : null,
+            createdAt: adminUser.createdAt.toISOString(),
+            updatedAt: adminUser.updatedAt.toISOString(),
+          },
+        };
+      });
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new ConflictError('Tenant slug, domain, or admin email already exists');
+      }
+      throw err;
+    }
+  }
+
+  public async updateTenantStatus(
+    tenantId: string,
+    status: TenantStatus,
+  ): Promise<TenantDto | null> {
+    const existing = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
+    if (!existing) {
+      return null;
+    }
+    const updated = await this.prisma.tenant.update({
+      where: { id: tenantId },
+      data: { status },
+    });
+    return {
+      id: updated.id,
+      name: updated.name,
+      slug: updated.slug,
+      domain: updated.domain,
+      sector: updated.sector as SectorType,
+      status: updated.status as TenantStatus,
+      confidenceThreshold: updated.confidenceThreshold,
+      budgetDaily: Number(updated.budgetDaily),
+      budgetMonthly: Number(updated.budgetMonthly),
+      dataSovereign: updated.dataSovereign,
+      createdAt: updated.createdAt.toISOString(),
+      updatedAt: updated.updatedAt.toISOString(),
     };
   }
 
