@@ -34,7 +34,7 @@ Liveness check. It does not load any model.
   "embedding_model": "intfloat/multilingual-e5-small",
   "embedding_dim": 384,
   "rerank_model": "BAAI/bge-reranker-v2-m3",
-  "retrieve_score_threshold": 0.001
+  "retrieve_score_threshold": 0.0005
 }
 ```
 
@@ -109,7 +109,8 @@ the right operator.
 
 `apps/api` sends the tenant's **keyword** candidates and **vector** candidates (around 20 of each) for one
 query. The service fuses them with Reciprocal Rank Fusion (`1/(60+rank)`), re-ranks the top
-`RERANK_MAX_CANDIDATES` (20) with the cross-encoder and decides `in_scope`.
+`RERANK_MAX_CANDIDATES` (5) with the cross-encoder and decides `in_scope`. The re-rank pool is
+`max(RERANK_MAX_CANDIDATES, top_k)`, so a coaching call with `top_k = 8` re-ranks 8 candidates and takes longer.
 
 ```json
 {
@@ -144,15 +145,15 @@ query. The service fuses them with Reciprocal Rank Fusion (`1/(60+rank)`), re-ra
   "top_k": 5,
   "in_scope": true,
   "best_score": 0.9312,
-  "threshold": 0.001,
+  "threshold": 0.0005,
   "model": "BAAI/bge-reranker-v2-m3"
 }
 ```
 
 - `results[].score` is the cross-encoder relevance (`0..1`). Use the mean of the top-3 cited scores as `sRet` in SRDS Algorithm 2.
 - `in_scope = best_score >= threshold`. When it is `false`, Ask the Policy must politely decline (FR-5.7, UC-12 ext. 4a).
-- The default threshold is **0.001**, not 0.5. Raw bge-reranker scores for off-topic text stay below 0.0005, while valid
-  Roman-Urdu questions can score as low as 0.002 (median 0.37). See [`docs/EVALUATION.md`](../../docs/EVALUATION.md) §3.
+- The default threshold is **0.0005**, not 0.5. Raw bge-reranker scores for off-topic text stay at or below 0.0003, while
+  valid Roman-Urdu questions can score as low as 0.0009 (median 0.37). See [`docs/EVALUATION.md`](../../docs/EVALUATION.md) §3.
 - Because Roman-Urdu scores run low, do **not** feed raw `score` straight into Algorithm 2 `sRet` without calibration (open item).
 
 | Status | When |
@@ -197,10 +198,12 @@ Measured warm in Docker on the dev laptop (details in [`docs/EVALUATION.md`](../
 | `/health` | a few ms |
 | `/parse`, one policy pack | 15–80 ms |
 | `/embed`, 1 query / 17 passages | ~30 ms / ~1 s |
-| `/retrieve`, 5 / 8 / 17 candidates | ~3.2 s / ~4.5 s / ~11 s |
+| `/retrieve`, default (5 re-ranked) | p50 ~3.1 s, p95 ~4.0 s |
+| `/retrieve`, `top_k = 8` / 17 re-ranked | ~4.5 s / ~11 s |
 | First call after container start | model load of several seconds; the very first run also downloads ~2.8 GB of weights |
 
-Container RAM is ~2.8 GiB with both models loaded. `/retrieve` is the bottleneck: set the `apps/api` client timeout to
+Container RAM is ~2.8 GiB with both models loaded. `/retrieve` is the bottleneck and is still above the PR-06 budget
+(3 s p95) on this laptop: set the `apps/api` client timeout to
 at least 30 s and do not call it on the rule-only path (SRDS Algorithm 1, step 3).
 
 ## Configuration (env)
@@ -212,9 +215,9 @@ at least 30 s and do not call it on the rule-only path (SRDS Algorithm 1, step 3
 | `RERANK_MODEL` | `BAAI/bge-reranker-v2-m3` | cross-encoder (ADR-007) |
 | `RERANK_BATCH_SIZE` | `16` | cross-encoder batch size |
 | `RRF_K` | `60` | RRF constant |
-| `RERANK_MAX_CANDIDATES` | `20` | fused candidates sent to the cross-encoder |
+| `RERANK_MAX_CANDIDATES` | `5` | fused candidates sent to the cross-encoder (never fewer than `top_k`) |
 | `RETRIEVE_TOP_K` | `5` | default `top_k` |
-| `RETRIEVE_SCORE_THRESHOLD` | `0.001` | default FR-5.7 scope threshold (tuned, see docs/EVALUATION.md) |
+| `RETRIEVE_SCORE_THRESHOLD` | `0.0005` | default FR-5.7 scope threshold (tuned, see docs/EVALUATION.md) |
 | `MAX_UPLOAD_BYTES` | `52428800` | `/parse` upload limit (50 MB) |
 
 ## Development

@@ -22,11 +22,13 @@ class Settings(BaseSettings):
     RERANK_MODEL: str = "BAAI/bge-reranker-v2-m3"
     RERANK_BATCH_SIZE: int = Field(default=16, gt=0, le=128)
     RRF_K: int = Field(default=60, gt=0)
-    RERANK_MAX_CANDIDATES: int = Field(default=20, gt=0, le=200)
+    # PR-06 (3 s p95): bge-reranker-v2-m3 costs ~0.5 s per candidate on CPU, so only the RRF
+    # top-5 are re-ranked (docs/EVALUATION.md §4). The pool is never smaller than top_k.
+    RERANK_MAX_CANDIDATES: int = Field(default=5, gt=0, le=200)
     RETRIEVE_TOP_K: int = Field(default=5, gt=0, le=50)
     # Tuned on the live golden + out-of-scope sets (docs/EVALUATION.md): raw bge-reranker scores
-    # for off-topic text stay < 0.0005, valid Roman-Urdu/Urdu queries can score ~0.002-0.02.
-    RETRIEVE_SCORE_THRESHOLD: float = Field(default=0.001, ge=0.0, le=1.0)
+    # for off-topic text stay <= 0.0003, valid Roman-Urdu queries can score as low as ~0.0009.
+    RETRIEVE_SCORE_THRESHOLD: float = Field(default=0.0005, ge=0.0, le=1.0)
     MAX_UPLOAD_BYTES: int = Field(default=50 * 1024 * 1024, gt=0)
 
     @field_validator("EMBEDDING_MODEL", "RERANK_MODEL")

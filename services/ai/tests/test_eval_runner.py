@@ -118,7 +118,7 @@ def test_run_benchmark_end_to_end_with_fake_models(tmp_path: Path) -> None:
     english = report["summary"]["all"]["rerank"]["en"]
     assert 0.0 < english["recall@5"] <= 1.0
     assert set(report["summary"]) == {"all", "demo-bank", "demo-law-firm"}
-    assert report["scope"]["configured_threshold"] == 0.001
+    assert report["scope"]["configured_threshold"] == 0.0005
     assert 0.0 < report["scope"]["recommended_threshold"] < 1.0
     assert len(report["scope"]["sweep"]) == len(THRESHOLD_GRID)
 
