@@ -2,6 +2,45 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.2.9-ai-minilm-reranker] - 2026-12-07
+
+### Changed (`services/ai` — default re-ranker, ADR-007 update 3)
+- Default `RERANK_MODEL` switched from `BAAI/bge-reranker-v2-m3` to `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` (`config.py`, `docker-compose.yml`, `.env.example`). `/retrieve` is now p50 0.32 s / p95 0.42 s instead of 3.15 s / 4.0 s, and container RAM is ~1 GiB instead of ~2.8 GiB. Recall@5 is unchanged (EN 1.000, UR 0.978, Roman-Urdu 0.992; `PR-07` pass).
+- `RETRIEVE_SCORE_THRESHOLD` default changed from `0.0005` to `0.05` for the new model's score scale: 100% of off-topic queries rejected, 97% of valid queries accepted.
+- Tests, `services/ai/README.md`, `docs/EVALUATION.md` and ADR-007 updated.
+
+### Known issue
+- About 3% of valid Urdu/Roman-Urdu questions (mostly multi-clause ones) are declined as out of scope, and MRR is about 0.02 lower than with bge-reranker.
+
+## [0.2.8-ai-rerank-budget] - 2026-12-07
+
+### Changed (`services/ai` — re-ranker latency budget, ADR-007 update 2)
+- `RERANK_MAX_CANDIDATES` default lowered from `20` to `5` (`config.py`, `docker-compose.yml`, `.env.example`). `/retrieve` on the dev laptop is now p50 3.15 s / p95 4.0 s instead of ~11 s. Recall@5 is EN 1.000, UR 0.978 and Roman-Urdu 0.992, so `PR-07` still passes.
+- `RETRIEVE_SCORE_THRESHOLD` default changed from `0.001` to `0.0005`. With 5 candidates, one valid Roman-Urdu query scores 0.0009; off-topic queries stay at or below 0.0003.
+- `_load_cross_encoder` forces a sigmoid (`default_activation_function=nn.Sigmoid()`), so re-rankers that ship an Identity activation (such as the mMARCO MiniLM family) also return `0..1` scores. bge-reranker scores are unchanged.
+- `docs/EVALUATION.md` §5: benchmark of the smaller `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` re-ranker (p95 0.37 s, PR-07 pass, best threshold 0.05). The default model is not changed yet.
+- `services/ai/README.md` and `docs/EVALUATION.md` updated with the new defaults and latency. The README now notes that the re-rank pool is `max(RERANK_MAX_CANDIDATES, top_k)`.
+
+### Known issue
+- `PR-06` (3 s p95 for a full AI check) is still not met on CPU: `/retrieve` alone is 4.0 s at p95, and ~4.5 s for coaching calls with `top_k = 8`.
+
+## [0.2.7-ai-live-eval] - 2026-12-06
+
+### Added (`services/ai` — Docker live test, retrieval benchmark, pipeline tests, API contract)
+- `services/ai/.dockerignore`; the `Dockerfile` installs CPU-only PyTorch first (image 2.26 GB, no CUDA wheels) and copies `eval/`.
+- `docker-compose.yml` and `.env.example`: `RERANK_MODEL`, `RRF_K`, `RERANK_MAX_CANDIDATES`, `RETRIEVE_TOP_K`, `RETRIEVE_SCORE_THRESHOLD`, `MAX_UPLOAD_BYTES`.
+- `GET /health` also returns `rerank_model` and `retrieve_score_threshold`.
+- `services/ai/eval/run_retrieval_eval.py`: an RQ1/RQ4 benchmark. It runs in-memory BM25 ('simple', OR semantics) plus e5 dense search, then `POST /retrieve`. It reports Recall@3/5, Hit@5 and MRR per stage and language, the PR-07 verdict, a threshold sweep and CPU latency. `--from-json` re-analyses saved runs.
+- `services/ai/eval/out-of-scope-queries.json`: 12 trilingual FR-5.7 negative queries.
+- `services/ai/tests/fakes.py`, `test_pipeline_e2e.py` and `test_eval_runner.py`, plus new DOCX-table, whitespace and two-column-PDF cases in `test_parse.py` (42 tests passing).
+- `services/ai/README.md`: the integration contract for `apps/api`. `docs/EVALUATION.md`: live benchmark results.
+
+### Changed
+- `RETRIEVE_SCORE_THRESHOLD` default changed from `0.50` to `0.001` after live tuning. At 0.50, 53% of valid Roman-Urdu queries were declined; at 0.001, all golden queries are accepted and all off-topic queries rejected. ADR-007 carries an update note.
+
+### Known issue
+- On the dev laptop, `POST /retrieve` with `BAAI/bge-reranker-v2-m3` takes ~0.5 s per candidate (p50 11 s for 17 candidates), over the `PR-06` budget of 3 s. A re-ranker or candidate-count decision is pending.
+
 ## [0.2.6-ai-retrieve] - 2026-12-06
 
 ### Added (`services/ai` — Hybrid Retrieval & Re-Ranking Endpoint + `ADR-007`)

@@ -34,10 +34,21 @@ class FusedCandidate:
 
 
 def _load_cross_encoder(model_name: str, device: str) -> CrossEncoderProtocol:
-    """Lazily import and load SentenceTransformers CrossEncoder on CPU."""
-    from sentence_transformers import CrossEncoder
+    """Lazily import and load SentenceTransformers CrossEncoder on CPU.
 
-    return CrossEncoder(model_name, device=device, trust_remote_code=False)
+    Sigmoid is forced so every model returns 0..1 scores: bge-reranker already defaults to it,
+    but some re-rankers (for example the mMARCO MiniLM family) ship an Identity activation and
+    would otherwise return raw logits.
+    """
+    from sentence_transformers import CrossEncoder
+    from torch import nn
+
+    return CrossEncoder(
+        model_name,
+        device=device,
+        trust_remote_code=False,
+        default_activation_function=nn.Sigmoid(),
+    )
 
 
 def _format_clause_for_rerank(candidate: FusedCandidate) -> str:
