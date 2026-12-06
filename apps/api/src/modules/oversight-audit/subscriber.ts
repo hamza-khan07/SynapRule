@@ -2,6 +2,7 @@ import {
   mapDomainEventToLedgerEventType,
   type DomainEvent,
   type DomainEventBusPort,
+  type DomainEventHandler,
   type LedgerEntryDto,
 } from '@synaprule/shared';
 import type { LedgerAppendInput } from './ledger.service.js';
@@ -11,7 +12,7 @@ export interface LedgerAppender {
 }
 
 export interface AuditSubscriberEventBus extends DomainEventBusPort {
-  subscribeAll(handler: (event: DomainEvent) => void | Promise<void>): () => void;
+  subscribeAll(handler: DomainEventHandler): () => void;
 }
 
 /**
@@ -22,7 +23,8 @@ export function registerAuditLedgerSubscriber(
   eventBus: AuditSubscriberEventBus,
   ledger: LedgerAppender,
 ): () => void {
-  return eventBus.subscribeAll(async (event: DomainEvent) => {
+  return eventBus.subscribeAll(async (rawEvent) => {
+    const event = rawEvent as DomainEvent;
     const eventType = mapDomainEventToLedgerEventType(event);
     await ledger.append({
       tenantId: event.tenantId,

@@ -6,12 +6,20 @@ import {
   type LoginResponse,
   type UpdateTenantStatusRequest,
 } from '@synaprule/shared';
-import { UnauthorizedError } from '../../shared/errors/app-error.js';
+import { BadRequestError, UnauthorizedError } from '../../shared/errors/app-error.js';
 import { getAllowedMenusForRole } from './middleware.js';
 import type { TenancyIdentityService } from './service.js';
 import { SESSION_COOKIE_NAME } from './session-store.js';
 
 const COOKIE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+
+function extractTenantIdParam(req: Request): string {
+  const value = req.params.tenantId;
+  if (typeof value !== 'string' || value.length === 0) {
+    throw new BadRequestError('Tenant identifier required', undefined, 'INVALID_TENANT_ID');
+  }
+  return value;
+}
 
 export interface TenancyIdentityControllerOptions {
   service: TenancyIdentityService;
@@ -92,10 +100,7 @@ export class TenancyIdentityController {
 
   public getTenant = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const tenantId = req.params.tenantId;
-      if (!tenantId) {
-        throw new UnauthorizedError('Tenant identifier required');
-      }
+      const tenantId = extractTenantIdParam(req);
       const tenant = await this.options.service.getTenantById(tenantId);
       res.status(200).json({ tenant });
     } catch (err) {
@@ -121,7 +126,7 @@ export class TenancyIdentityController {
       if (!req.auth) {
         throw new UnauthorizedError('Authentication required');
       }
-      const tenantId = req.params.tenantId!;
+      const tenantId = extractTenantIdParam(req);
       const body = (req.body as { reason?: string } | undefined) ?? {};
       const tenant = await this.options.service.updateTenantStatus(
         req.auth.user,
@@ -144,7 +149,7 @@ export class TenancyIdentityController {
       if (!req.auth) {
         throw new UnauthorizedError('Authentication required');
       }
-      const tenantId = req.params.tenantId!;
+      const tenantId = extractTenantIdParam(req);
       const body = (req.body as { reason?: string } | undefined) ?? {};
       const tenant = await this.options.service.updateTenantStatus(
         req.auth.user,
@@ -167,7 +172,7 @@ export class TenancyIdentityController {
       if (!req.auth) {
         throw new UnauthorizedError('Authentication required');
       }
-      const tenantId = req.params.tenantId!;
+      const tenantId = extractTenantIdParam(req);
       const body = req.body as UpdateTenantStatusRequest;
       const tenant = await this.options.service.updateTenantStatus(
         req.auth.user,

@@ -13,6 +13,7 @@
 - **Tenancy-Identity RBAC & Tenant Guards (`apps/api/src/modules/tenancy-identity`)**: Tested (implemented `requireRole`, `requireTenant` cross-tenant/platform checks, and `ROLE_ALLOWED_MENUS` on `/api/v1/auth/*`, `/api/v1/me`, `/api/v1/tenants*`, and `/api/v1/users`; verified allowed vs forbidden across all 7 roles).
 - **Tamper-Evident Audit Ledger (`apps/api/src/modules/oversight-audit`)**: Tested (implemented SRDS `Algorithm 3` `SERIALIZABLE` append with `pg_advisory_xact_lock`, SHA-256 hash chain, PII/secret payload redaction, Merkle `ledger_checkpoint` every 1,000 entries, `DomainEventBus` subscriber, and `GET /api/v1/audit/ledger/verify`; verified via unit tests and PostgreSQL tamper + `app_user` `UPDATE`/`DELETE` failure integration tests).
 - **Super Admin Tenant Provisioning & Status (`apps/api/src/modules/tenancy-identity`)**: Tested (implemented `POST /api/v1/tenants`, `POST /api/v1/tenants/:tenantId/suspend`, `POST /api/v1/tenants/:tenantId/reactivate`, and `PATCH /api/v1/tenants/:tenantId/status` with `TENANT_CREATED`/`TENANT_SUSPENDED`/`TENANT_REACTIVATED` ledger events and suspended-tenant login/session blocking).
+- **AI Governance Shield, CostGovernor & Service Client (`apps/api/src/modules/ai-governance`)**: Tested (implemented `PIIShield` reversible tokenization, `CostGovernor` daily/monthly ceilings + `ai_usage_log` writer, internal `AiServiceClient` for `/embed`, `/parse`, `/retrieve`, and `AIGovernanceFacade` enforcing masking + budget + usage logging).
 
 ---
 
@@ -36,11 +37,11 @@
 | FR-3.6 | M3 | Compile English/Urdu rule into JSON-Logic + validate for human review | Zain | Not started |
 | FR-3.7 | M3 | Rule versioning + one-click rollback | Zain | Not started |
 | FR-4.1 | M4 | Tiered model routing (rules -> cache -> small/local -> large LLM) | Zain | Not started |
-| FR-4.2 | M4 | Daily/monthly tenant cost ceilings + `ai_usage_log` tracking | Zain | Not started |
+| FR-4.2 | M4 | Daily/monthly tenant cost ceilings + `ai_usage_log` tracking | Zain | Tested |
 | FR-4.5 | M4 | Deterministic validation cross-checking AI suggestions | Zain | Not started |
 | FR-4.6 | M4 | Cited flags with plain-language reason & confidence score | Zain | Not started |
 | FR-4.7 | M4 | Abstention & escalation when confidence < tenant threshold | Zain | Not started |
-| FR-4.9 | M4 | Reversible PII tokenization (CNIC, PK phone, PK IBAN, Luhn cards, names) | Zain | Not started |
+| FR-4.9 | M4 | Reversible PII tokenization (CNIC, PK phone, PK IBAN, Luhn cards, names) | Zain | Tested |
 | FR-5.1 | M5 | Submit task forms through web UI for in-line coaching feedback | Zain | Not started |
 | FR-5.4 | M5 | Multilingual input/response (partial: EN / UR / Roman-Urdu) | Zain / Hamza | Not started |
 | FR-5.6 | M5 | "Ask the Policy" copilot grounded in tenant Policy Pack with citations | Zain / Hamza | Not started |

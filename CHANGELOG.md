@@ -2,6 +2,15 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.12-ai-governance] - 2026-12-06
+### Added
+- Implemented `ai-governance` core privacy, budget, and internal AI service gateway (`FR-4.2`, `FR-4.9`, `ADR-002`):
+  - `PIIShield` reversible tokenization (`maskText`, `unmaskText`, `maskObject`, `unmaskObject`) for Pakistani CNICs, Pakistani mobile numbers, Pakistani IBANs, Luhn-verified card numbers, and person names in [`apps/api/src/modules/ai-governance/pii-shield.ts`](apps/api/src/modules/ai-governance/pii-shield.ts).
+  - `CostGovernor` and `PrismaCostGovernorRepository` enforcing UTC daily and monthly tenant cost ceilings and logging to `ai_usage_log` inside `withTenantTransaction` in [`apps/api/src/modules/ai-governance/cost-governor.ts`](apps/api/src/modules/ai-governance/cost-governor.ts).
+  - Internal `AiServiceClient` for `services/ai` (`/embed`, `/parse`, `/retrieve`) in [`apps/api/src/modules/ai-governance/ai-service.client.ts`](apps/api/src/modules/ai-governance/ai-service.client.ts), intentionally hidden from [`apps/api/src/modules/ai-governance/index.ts`](apps/api/src/modules/ai-governance/index.ts) so callers must go through `AIGovernanceFacade` ([`apps/api/src/modules/ai-governance/facade.ts`](apps/api/src/modules/ai-governance/facade.ts)).
+  - Added synthetic-data unit tests in [`apps/api/tests/unit/ai-governance.test.ts`](apps/api/tests/unit/ai-governance.test.ts).
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) (`FR-4.2` and `FR-4.9` marked `Tested`).
+
 ## [0.1.11-tenant-lifecycle] - 2026-12-06
 ### Added
 - Implemented Platform Super Admin tenant provisioning and lifecycle endpoints (`FR-3.1`, `UC-02`) in `tenancy-identity`:
