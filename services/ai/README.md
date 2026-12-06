@@ -13,7 +13,7 @@ clauses and vectors and runs the keyword and vector searches, then sends the can
 | Base URL on the host | `http://localhost:8000` |
 | OpenAPI / Swagger | `GET /openapi.json`, `GET /docs` |
 | Embedding model | `intfloat/multilingual-e5-small`, 384-dim, L2-normalized (ADR-004) |
-| Re-ranker | `BAAI/bge-reranker-v2-m3`, sigmoid score `0..1` (ADR-007) |
+| Re-ranker | `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`, sigmoid score `0..1` (ADR-007, update 3) |
 
 Models load lazily on the **first** `/embed` or `/retrieve` call, which is a cold start (see
 [Latency](#latency-cpu)). `apps/api` should call each endpoint once at startup to warm it up and use a
@@ -33,8 +33,8 @@ Liveness check. It does not load any model.
   "version": "0.1.0",
   "embedding_model": "intfloat/multilingual-e5-small",
   "embedding_dim": 384,
-  "rerank_model": "BAAI/bge-reranker-v2-m3",
-  "retrieve_score_threshold": 0.0005
+  "rerank_model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+  "retrieve_score_threshold": 0.05
 }
 ```
 
@@ -145,16 +145,19 @@ query. The service fuses them with Reciprocal Rank Fusion (`1/(60+rank)`), re-ra
   "top_k": 5,
   "in_scope": true,
   "best_score": 0.9312,
-  "threshold": 0.0005,
-  "model": "BAAI/bge-reranker-v2-m3"
+  "threshold": 0.05,
+  "model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
 }
 ```
 
 - `results[].score` is the cross-encoder relevance (`0..1`). Use the mean of the top-3 cited scores as `sRet` in SRDS Algorithm 2.
 - `in_scope = best_score >= threshold`. When it is `false`, Ask the Policy must politely decline (FR-5.7, UC-12 ext. 4a).
-- The default threshold is **0.0005**, not 0.5. Raw bge-reranker scores for off-topic text stay at or below 0.0003, while
-  valid Roman-Urdu questions can score as low as 0.0009 (median 0.37). See [`docs/EVALUATION.md`](../../docs/EVALUATION.md) §3.
-- Because Roman-Urdu scores run low, do **not** feed raw `score` straight into Algorithm 2 `sRet` without calibration (open item).
+- The default threshold is **0.05**. Off-topic questions score at most 0.035, so all of them are declined, but about 3%
+  of valid Urdu / Roman-Urdu questions (mostly multi-clause ones) also fall below 0.05. See
+  [`docs/EVALUATION.md`](../../docs/EVALUATION.md) §5. **Re-tune the threshold whenever `RERANK_MODEL` changes**: score
+  scales differ a lot between models (bge-reranker-v2-m3 needs about 0.0005).
+- Scores are reasonably calibrated across languages (median best score: EN 0.999, UR 0.888, Roman-Urdu 0.878), but
+  check the `sRet` thresholds of Algorithm 2 against real data before relying on them.
 
 | Status | When |
 | :--- | :--- |
@@ -198,12 +201,12 @@ Measured warm in Docker on the dev laptop (details in [`docs/EVALUATION.md`](../
 | `/health` | a few ms |
 | `/parse`, one policy pack | 15–80 ms |
 | `/embed`, 1 query / 17 passages | ~30 ms / ~1 s |
-| `/retrieve`, default (5 re-ranked) | p50 ~3.1 s, p95 ~4.0 s |
-| `/retrieve`, `top_k = 8` / 17 re-ranked | ~4.5 s / ~11 s |
-| First call after container start | model load of several seconds; the very first run also downloads ~2.8 GB of weights |
+| `/retrieve`, default (5 re-ranked) | p50 ~0.32 s, p95 ~0.42 s |
+| `/retrieve`, 20 re-ranked | p50 ~1.1 s, p95 ~1.2 s (so `top_k = 8` stays under that) |
+| First call after container start | model load of several seconds; the very first run also downloads ~0.95 GB of weights |
 
-Container RAM is ~2.8 GiB with both models loaded. `/retrieve` is the bottleneck and is still above the PR-06 budget
-(3 s p95) on this laptop: set the `apps/api` client timeout to
+Container RAM is ~1 GiB with both models loaded. `/retrieve` fits the PR-06 budget (3 s p95) with room for the DB
+search and the LLM step. Still set the `apps/api` client timeout to
 at least 30 s and do not call it on the rule-only path (SRDS Algorithm 1, step 3).
 
 ## Configuration (env)
@@ -212,12 +215,12 @@ at least 30 s and do not call it on the rule-only path (SRDS Algorithm 1, step 3
 | :--- | :--- | :--- |
 | `EMBEDDING_MODEL` / `EMBEDDING_DIM` | `intfloat/multilingual-e5-small` / `384` | embedding model |
 | `EMBEDDING_BATCH_SIZE` | `32` | encode batch size |
-| `RERANK_MODEL` | `BAAI/bge-reranker-v2-m3` | cross-encoder (ADR-007) |
+| `RERANK_MODEL` | `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | cross-encoder (ADR-007); `BAAI/bge-reranker-v2-m3` is the slower, more precise option |
 | `RERANK_BATCH_SIZE` | `16` | cross-encoder batch size |
 | `RRF_K` | `60` | RRF constant |
 | `RERANK_MAX_CANDIDATES` | `5` | fused candidates sent to the cross-encoder (never fewer than `top_k`) |
 | `RETRIEVE_TOP_K` | `5` | default `top_k` |
-| `RETRIEVE_SCORE_THRESHOLD` | `0.0005` | default FR-5.7 scope threshold (tuned, see docs/EVALUATION.md) |
+| `RETRIEVE_SCORE_THRESHOLD` | `0.05` | default FR-5.7 scope threshold (tuned, see docs/EVALUATION.md) |
 | `MAX_UPLOAD_BYTES` | `52428800` | `/parse` upload limit (50 MB) |
 
 ## Development
@@ -229,7 +232,7 @@ python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"   # Linux/macOS: .
 .venv/Scripts/python -m ruff check . && .venv/Scripts/python -m ruff format --check .
 ```
 
-Run it with the real models in Docker. The first start downloads about 2.8 GB of weights into the `hf_cache` volume.
+Run it with the real models in Docker. The first start downloads about 0.95 GB of weights into the `hf_cache` volume.
 
 ```bash
 docker compose up -d --build ai

@@ -175,10 +175,10 @@ def test_retrieval_service_lazy_loads_batches_reranks_and_limits_pool() -> None:
     assert threshold == 0.50
 
 
-def test_default_loader_uses_bge_reranker_v2_m3_on_cpu_singleton(
+def test_default_loader_uses_configured_reranker_on_cpu_singleton(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Process-wide singleton loads BAAI/bge-reranker-v2-m3 on CPU with trust_remote_code=False."""
+    """Process-wide singleton loads the default re-ranker on CPU, no remote code, sigmoid."""
     constructed: list[tuple[str, str, bool]] = []
     activations: list[object] = []
     fake_model = FakeCrossEncoder({"PKR 500,000": 0.88})
@@ -239,7 +239,7 @@ def test_default_loader_uses_bge_reranker_v2_m3_on_cpu_singleton(
             ],
         )
         assert len(results) == 1
-        assert constructed == [("BAAI/bge-reranker-v2-m3", "cpu", False)]
+        assert constructed == [("cross-encoder/mmarco-mMiniLMv2-L12-H384-v1", "cpu", False)]
         assert len(activations) == 1 and isinstance(activations[0], StubSigmoid)
         assert in_scope is True
         assert best_score == 0.88
@@ -365,7 +365,7 @@ def test_post_retrieve_endpoint_handles_in_scope_out_of_scope_and_empty_candidat
 
 def test_post_retrieve_validates_payload_and_score_bounds() -> None:
     """POST /retrieve enforces input constraints and rejects out-of-range model scores."""
-    assert Settings(_env_file=None).RERANK_MODEL == "BAAI/bge-reranker-v2-m3"
+    assert Settings(_env_file=None).RERANK_MODEL == "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
 
     mocked_service = RetrievalService(
         model_name="BAAI/bge-reranker-v2-m3",

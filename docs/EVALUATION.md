@@ -1,5 +1,9 @@
 # SynapRule Retrieval Evaluation (RQ1 / RQ4, `PR-07`, `FR-5.7`)
 
+> **Current default (2026-12-07):** re-ranker `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`, `RERANK_MAX_CANDIDATES = 5`,
+> `RETRIEVE_SCORE_THRESHOLD = 0.05`; see §5. Sections 2–4 document the earlier `BAAI/bge-reranker-v2-m3` runs that
+> led to the switch.
+
 > Latest run: 2026-12-06, live AI service in Docker (`python:3.11-slim`, CPU-only PyTorch 2.15,
 > sentence-transformers 3.4.1) on the dev laptop (Docker: 8 logical CPUs, 7.7 GB RAM), with
 > **`RERANK_MAX_CANDIDATES = 5`**.
@@ -134,3 +138,10 @@ Scope scores behave differently from bge (5-candidate run):
   (`DB-Q20` ur/roman_ur, `DB-Q19` roman_ur, `DL-Q25` ur, `DL-Q29` ur).
 - At bge's 0.0005 threshold this model would reject only 32% of off-topic queries, so switching models **must**
   also change `RETRIEVE_SCORE_THRESHOLD`.
+
+**Decision (2026-12-07, ADR-007 update 3):** `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` with 5 candidates and threshold `0.05` is now
+the default. A confirmation run with these defaults reproduced the numbers above (Recall@5 EN 1.000 / UR 0.978 /
+RUR 0.992; accept EN 1.00 / UR 0.95 / RUR 0.97; off-topic reject 1.00), with `/retrieve` p50 0.32 s / p95 0.42 s
+and ~1 GiB container RAM. The trade-off is slightly weaker ordering (MRR about 0.02 lower) and ~3% of valid
+Urdu/Roman-Urdu questions declined as out of scope, in exchange for meeting `PR-06`. `BAAI/bge-reranker-v2-m3`
+stays available through `RERANK_MODEL` (with `RETRIEVE_SCORE_THRESHOLD=0.0005`) for GPU or offline evaluation.

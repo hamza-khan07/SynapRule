@@ -15,7 +15,7 @@ def retrieve_clauses(
     payload: RetrieveRequest,
     retrieval_service: RetrievalService = Depends(get_retrieval_service),
 ) -> RetrieveResponse:
-    """Fuse ranks with RRF, score with BAAI/bge-reranker-v2-m3, and compute in_scope."""
+    """Fuse ranks with RRF, score with the configured cross-encoder, and compute in_scope."""
     try:
         results, in_scope, best_score, effective_top_k, effective_threshold = (
             retrieval_service.retrieve(

@@ -2,6 +2,16 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.2.9-ai-minilm-reranker] - 2026-12-07
+
+### Changed (`services/ai` — default re-ranker, ADR-007 update 3)
+- Default `RERANK_MODEL` switched from `BAAI/bge-reranker-v2-m3` to `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` (`config.py`, `docker-compose.yml`, `.env.example`). `/retrieve` is now p50 0.32 s / p95 0.42 s instead of 3.15 s / 4.0 s, and container RAM is ~1 GiB instead of ~2.8 GiB. Recall@5 is unchanged (EN 1.000, UR 0.978, Roman-Urdu 0.992; `PR-07` pass).
+- `RETRIEVE_SCORE_THRESHOLD` default changed from `0.0005` to `0.05` for the new model's score scale: 100% of off-topic queries rejected, 97% of valid queries accepted.
+- Tests, `services/ai/README.md`, `docs/EVALUATION.md` and ADR-007 updated.
+
+### Known issue
+- About 3% of valid Urdu/Roman-Urdu questions (mostly multi-clause ones) are declined as out of scope, and MRR is about 0.02 lower than with bge-reranker.
+
 ## [0.2.8-ai-rerank-budget] - 2026-12-07
 
 ### Changed (`services/ai` — re-ranker latency budget, ADR-007 update 2)

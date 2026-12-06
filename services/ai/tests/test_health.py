@@ -18,8 +18,8 @@ def test_health_returns_ok_with_default_embedding_config() -> None:
         "version": "0.1.0",
         "embedding_model": "intfloat/multilingual-e5-small",
         "embedding_dim": 384,
-        "rerank_model": "BAAI/bge-reranker-v2-m3",
-        "retrieve_score_threshold": 0.0005,
+        "rerank_model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+        "retrieve_score_threshold": 0.05,
     }
 
 
