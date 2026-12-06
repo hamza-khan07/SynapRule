@@ -2,6 +2,18 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.6-api-foundation] - 2026-12-06
+### Added
+- Implemented `apps/api` Phase 0 core foundation:
+  - Zod-validated environment configuration (`EnvSchema`, `parseEnv`, `getEnv`, `loadLocalEnvFile`) in [`apps/api/src/config/env.ts`](apps/api/src/config/env.ts).
+  - Structured `AppError` hierarchy (`BadRequestError`, `UnauthorizedError`, `ForbiddenError`, `NotFoundError`, `ConflictError`, `TooManyRequestsError`, `ServiceUnavailableError`) in [`apps/api/src/shared/errors/app-error.ts`](apps/api/src/shared/errors/app-error.ts).
+  - Express middleware (`requestIdMiddleware`, `validateRequest`, `notFoundHandler`, `errorHandler` returning `X-Request-Id` with zero stack traces or raw PII) in [`apps/api/src/shared/middleware/index.ts`](apps/api/src/shared/middleware/index.ts).
+  - Typed in-process `DomainEventBus` implementing `DomainEventBusPort` in [`apps/api/src/shared/events/bus.ts`](apps/api/src/shared/events/bus.ts).
+  - Prisma client & tenant RLS extension (`createTenantPrismaClient` / `withTenantTransaction` executing `set_config('app.current_tenant', tenantId, true)` inside a transaction) in [`apps/api/src/shared/db/prisma.ts`](apps/api/src/shared/db/prisma.ts).
+  - Express app & HTTP server entrypoint with `GET /api/v1/health` and graceful shutdown in [`apps/api/src/app.ts`](apps/api/src/app.ts) and [`apps/api/src/server.ts`](apps/api/src/server.ts).
+  - Unit tests (`env.test.ts`, `app.test.ts`, `bus.test.ts`) and PostgreSQL `FORCE ROW LEVEL SECURITY` tenant-isolation integration test ([`apps/api/tests/integration/rls-tenant-isolation.test.ts`](apps/api/tests/integration/rls-tenant-isolation.test.ts)).
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) (`FR-3.2` marked `Tested` and `Core API Foundation` status added).
+
 ## [0.1.5-db] - 2026-12-06
 ### Added
 - Implemented [`apps/api/prisma/schema.prisma`](apps/api/prisma/schema.prisma) for all 21 Phase 0 demo entities from [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) §4 (`snake_case` `@@map`, direct `tenant_id` on all 19 tenant-owned tables, `clause.embedding vector(384)`, `clause.search_vector tsvector`).
