@@ -11,6 +11,7 @@
 - **AI Document Parsing Service & `POST /parse` (`services/ai`, Hamza)**: Tested (`app/services/parser.py` + `app/routers/parse.py` accepting `.pdf` via PyMuPDF and `.docx` via `python-docx` up to 50 MB `MAX_UPLOAD_BYTES`; rejects unsupported types with HTTP 415, oversized files with HTTP 413, and empty/corrupt/textless documents with HTTP 422; extracts ordered `ParsedClause` items preserving `section_no`, `heading`, `body`, and `order` for `1`/`1.2`/`3.4.1` hierarchy; synthetic word-wrapped PDF/DOCX/TXT fixtures + unit/API tests in `tests/test_parse.py`; `ruff` + `pytest` passing).
 - **Synthetic Demo Policy Packs (`services/ai/tests/fixtures/policy-packs/`, Hamza)**: Tested (created zero-PII numbered-clause DOCX and PDF fixtures aligned with SRDS Section 2.2.1 for **Demo Bank** Banking AML/KYC (`demo-bank/demo-bank-aml-kyc-policy.{docx,pdf}`, 17 ordered clauses `1.1`–`6.2`) and **Demo Law Firm** Legal Conflict-of-Interest (`demo-law-firm/demo-law-firm-conflict-of-interest-policy.{docx,pdf}`, 17 ordered clauses `1.1`–`6.2`); verified clean parsing, DOCX/PDF clause parity, and zero real PII via `POST /parse` in `tests/test_policy_packs.py`).
 - **Multilingual Golden Eval Query Sets (`services/ai/eval/`, Hamza)**: Tested (created 30 trilingual `en` / `ur` / `roman_ur` queries per pack — 60 query groups / 180 queries total — in `eval/demo-bank-golden-queries.json` and `eval/demo-law-firm-golden-queries.json`, mapped to `expected_section_nos`; verified 100% clause coverage, valid Urdu/Latin scripts, and zero real PII against parsed policy packs in `tests/test_eval_dataset.py`).
+- **AI Hybrid Retrieval Service & `POST /retrieve` (`services/ai`, Hamza)**: Tested (`ADR-007` selecting `BAAI/bge-reranker-v2-m3`; `app/services/retriever.py` implementing deterministic Reciprocal Rank Fusion (`RRF_K=60`) and lazy CPU `CrossEncoder` singleton re-ranking over top candidates; `POST /retrieve` returning ordered `top_k` clauses with `[0, 1]` scores, `best_score`, and `FR-5.7` `in_scope` boolean against configurable `RETRIEVE_SCORE_THRESHOLD`; mocked unit/API tests in `tests/test_retrieve.py`; `ruff` + `pytest` passing).
 
 ---
 
@@ -25,8 +26,8 @@
 | FR-1.1 | M1 | Upload PDF/DOCX policy docs (<= 50 MB) into Policy Pack | Zain / Hamza | In progress |
 | FR-1.2 | M1 | Structure-aware clause parsing preserving section numbers/headings | Hamza | Tested |
 | FR-1.3 | M1 | Index clauses with generated `tsvector` (`'simple'`) + 384-dim `multilingual-e5-small` embeddings (`pgvector`) | Hamza | In progress |
-| FR-1.4 | M1 | Hybrid search (`tsvector` + `pgvector` cosine) + cross-encoder re-ranking returning top-k clauses | Hamza | Not started |
-| FR-1.5 | M1 | Urdu / Roman-Urdu queries retrieving English clauses | Hamza | Not started |
+| FR-1.4 | M1 | Hybrid search (`tsvector` + `pgvector` cosine) + cross-encoder re-ranking returning top-k clauses | Hamza | In progress |
+| FR-1.5 | M1 | Urdu / Roman-Urdu queries retrieving English clauses | Hamza | In progress |
 | FR-1.8 | M1 | Display document processing status & errors | Zain | Not started |
 | FR-3.1 | M3 | Platform Super Admin create/suspend/reactivate tenants | Zain | Not started |
 | FR-3.2 | M3 | PostgreSQL RLS (`FORCE ROW LEVEL SECURITY`) on all tenant tables | Zain | Not started |
@@ -42,7 +43,7 @@
 | FR-5.1 | M5 | Submit task forms through web UI for in-line coaching feedback | Zain | Not started |
 | FR-5.4 | M5 | Multilingual input/response (partial: EN / UR / Roman-Urdu) | Zain / Hamza | Not started |
 | FR-5.6 | M5 | "Ask the Policy" copilot grounded in tenant Policy Pack with citations | Zain / Hamza | Not started |
-| FR-5.7 | M5 | Politely decline out-of-scope policy questions | Zain / Hamza | Not started |
+| FR-5.7 | M5 | Politely decline out-of-scope policy questions | Zain / Hamza | In progress |
 | FR-7.1 | M7 | Append-only per-tenant ledger (`(tenant_id, seq)`, `pg_advisory_xact_lock`, redacted payload, `Algorithm 3`) | Zain | Not started |
 | FR-7.2 | M7 | Ledger hash chain & `ledger_checkpoint` (`up_to_seq` every 1,000) verifier (`GET /api/v1/audit/ledger/verify`) | Zain | Not started |
 | FR-7.4 | M7 | Agent flag override requiring written justification | Zain | Not started |

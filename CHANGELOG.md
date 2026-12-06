@@ -2,6 +2,17 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.2.6-ai-retrieve] - 2026-12-06
+
+### Added (`services/ai` — Hybrid Retrieval & Re-Ranking Endpoint + `ADR-007`)
+- `docs/DECISIONS.md`: Recorded **ADR-007** standardizing on **`BAAI/bge-reranker-v2-m3`** via `sentence_transformers.CrossEncoder` (`device="cpu"`, `trust_remote_code=False`, default `Sigmoid` `[0, 1]` scores aligned with SRDS `Algorithm 2` `sRet`), preserving existing `ADR-006` (Audit Ledger Chaining).
+- `services/ai/app/config.py`: Added configurable retrieval settings (`RERANK_MODEL="BAAI/bge-reranker-v2-m3"`, `RERANK_BATCH_SIZE=16`, `RRF_K=60`, `RERANK_MAX_CANDIDATES=20`, `RETRIEVE_TOP_K=5`, `RETRIEVE_SCORE_THRESHOLD=0.50`).
+- `services/ai/app/schemas.py`: Added `RetrieveCandidate`, `RetrieveRequest`, `RetrievedClause`, and `RetrieveResponse` with validation ensuring each candidate carries at least one `keyword_rank` or `vector_rank`.
+- `services/ai/app/services/retriever.py`: Implemented `reciprocal_rank_fusion` (merging split/duplicate candidate entries per `clause_id` using min rank per modality) and `RetrievalService` with lazy singleton CPU `CrossEncoder` loading, batched scoring, `top_k` ranking, and `FR-5.7` `in_scope` threshold evaluation.
+- `services/ai/app/routers/retrieve.py` & `services/ai/app/main.py`: Added and registered `POST /retrieve`.
+- `services/ai/tests/test_retrieve.py`: Added 5 mocked unit/API tests covering RRF fusion/deduplication, lazy CPU singleton initialization (`trust_remote_code=False`), batching, `top_k` re-ranking, `in_scope` vs out-of-scope thresholds (`FR-5.7`), empty candidate handling, and payload validation.
+- `docs/PROGRESS.md`: Updated Phase 0 status and marked `FR-1.4`, `FR-1.5`, and `FR-5.7` as `In progress`.
+
 ## [0.2.5-eval-golden-queries] - 2026-12-06
 
 ### Added (`services/ai` — Multilingual Golden Eval Query Sets)
