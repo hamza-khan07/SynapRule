@@ -2,6 +2,14 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.2.5-eval-golden-queries] - 2026-12-06
+
+### Added (`services/ai` — Multilingual Golden Eval Query Sets)
+- `services/ai/eval/demo-bank-golden-queries.json`: Added 30 trilingual (`en`, `ur`, `roman_ur`) evaluation queries (`DB-Q01`–`DB-Q30`, 90 language variants) mapped to `expected_section_nos` covering all 17 clauses (`1.1`–`6.2`) of the **Demo Bank** AML/KYC Policy Pack.
+- `services/ai/eval/demo-law-firm-golden-queries.json`: Added 30 trilingual (`en`, `ur`, `roman_ur`) evaluation queries (`DL-Q01`–`DL-Q30`, 90 language variants) mapped to `expected_section_nos` covering all 17 clauses (`1.1`–`6.2`) of the **Demo Law Firm** Conflict-of-Interest Policy Pack.
+- `services/ai/tests/test_eval_dataset.py`: Added schema, Urdu/Latin script, 100% policy clause coverage, referential integrity (against `POST /parse`), and zero-PII validation tests for both golden query datasets.
+- `docs/PROGRESS.md`: Recorded multilingual golden eval query sets under Phase 0 Setup Status.
+
 ## [0.2.4-fixture-wrap] - 2026-12-06
 
 ### Fixed (`services/ai` — PDF Fixture Typography)
