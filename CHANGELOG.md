@@ -2,6 +2,14 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.18-analytics-risk] - 2026-12-07
+### Added
+- Implemented `analytics-risk` KPIs (`FR-9.1`, `UC-17`, `ADR-002`):
+  - Read-only [`PrismaAnalyticsRepository`](apps/api/src/modules/analytics-risk/repository.ts) executing tenant-scoped aggregate SQL (`FORCE ROW LEVEL SECURITY` via `withTenantTransaction`) across `coaching_check`, `submission`, `flag`, `citation`, `clause`, and `ai_usage_log`.
+  - [`AnalyticsRiskService`](apps/api/src/modules/analytics-risk/service.ts), [`AnalyticsRiskController`](apps/api/src/modules/analytics-risk/controller.ts), and `GET /api/v1/analytics/kpis` ([routes.ts](apps/api/src/modules/analytics-risk/routes.ts)) computing `adherencePercentage`, `totalChecks`, `flaggedChecks`, `overrideRatio`, `costPerResolutionUsd`, and `violationsByClause` with `from`/`to` date range and `teamId` filtering, gated by `MANAGER`/`COMPLIANCE_OFFICER`/`TENANT_ADMIN`/`AUDITOR` RBAC.
+  - Wired `/api/v1/analytics` in [`apps/api/src/app.ts`](apps/api/src/app.ts) and [`apps/api/src/server.ts`](apps/api/src/server.ts); added Supertest unit tests in [`apps/api/tests/unit/analytics-risk.test.ts`](apps/api/tests/unit/analytics-risk.test.ts).
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) (`FR-9.1` marked `Tested`; `UC-17` marked `In progress`).
+
 ## [0.1.17-oversight-workflow] - 2026-12-07
 ### Added
 - Implemented `oversight-audit` override, escalation queue, and reviewer verdict workflow (`FR-4.7`, `FR-7.4`, `FR-7.5`, `FR-7.7`, `UC-11`, `UC-14`, `SRDS Table 5.5` & `Table 5.6`):

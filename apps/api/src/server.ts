@@ -2,6 +2,7 @@ import { Redis } from 'ioredis';
 import { createApp } from './app.js';
 import { getEnv } from './config/env.js';
 import { createAIGovernanceModule } from './modules/ai-governance/index.js';
+import { createAnalyticsRiskModule } from './modules/analytics-risk/index.js';
 import { createCoachingModule } from './modules/coaching/index.js';
 import { createOversightAuditModule } from './modules/oversight-audit/index.js';
 import {
@@ -103,6 +104,11 @@ async function main(): Promise<void> {
     }
   });
 
+  const analyticsRisk = createAnalyticsRiskModule({
+    prisma,
+    auth: tenancyIdentity,
+  });
+
   const app = createApp({
     webOrigin: env.WEB_ORIGIN,
     eventBus,
@@ -111,6 +117,7 @@ async function main(): Promise<void> {
     policyManagement,
     ruleEngine,
     coaching,
+    analyticsRisk,
     checkDatabase: async () => {
       await prisma.$queryRaw`SELECT 1`;
       return true;
