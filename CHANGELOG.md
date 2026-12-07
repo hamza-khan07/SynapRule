@@ -2,6 +2,16 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.20-docker-runtime-fixes] - 2026-12-07
+### Fixed
+- Fixed full-stack Docker Compose startup and Next.js 14 runtime compatibility:
+  - Replaced `minio/minio:latest` with `pgsty/minio:latest` in [`docker-compose.yml`](docker-compose.yml) to resolve Docker Hub pull access failures.
+  - Added root [`.dockerignore`](.dockerignore) to keep host `node_modules`, `.next`, `.env`, and `.venv` out of Docker build contexts.
+  - Updated [`apps/api/Dockerfile`](apps/api/Dockerfile) and [`apps/web/Dockerfile`](apps/web/Dockerfile) to copy `tsconfig.base.json` before building `@synaprule/shared`, install `openssl` + `ca-certificates` for Prisma Client in `apps/api`, and build `@synaprule/shared` in `apps/web`.
+  - Replaced `next.config.ts` with Next.js 14–compatible [`apps/web/next.config.mjs`](apps/web/next.config.mjs).
+  - Normalized [`apps/web/src/lib/api-client.ts`](apps/web/src/lib/api-client.ts) (`getApiBaseUrl`) to strip trailing `/api/v1` from `NEXT_PUBLIC_API_URL` without duplicating the API prefix, with test coverage in [`apps/web/tests/shell-auth.test.ts`](apps/web/tests/shell-auth.test.ts).
+  - Normalized [`infra/sql/02_configure_app_user.sh`](infra/sql/02_configure_app_user.sh) to LF line endings and added [`.gitattributes`](.gitattributes) (`*.sh text eol=lf`) so PostgreSQL init scripts execute cleanly on Windows checkouts.
+
 ## [0.1.19-web-shell-login] - 2026-12-07
 ### Added
 - Set up `apps/web` foundation, authentication UX, and role-filtered dashboard shell (`FR-C.1`–`FR-C.3`, `UC-01`):

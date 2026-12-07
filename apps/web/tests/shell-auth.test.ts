@@ -17,6 +17,9 @@ describe('apps/web cookie-auth API client and role-filtered navigation', () => {
   });
 
   it('uses NEXT_PUBLIC_API_URL, sends credentials: include, and surfaces HTTP 423 lockout errors', async () => {
+    process.env.NEXT_PUBLIC_API_URL = 'http://localhost:4000/api/v1/';
+    expect(getApiBaseUrl()).toBe('http://localhost:4000');
+
     process.env.NEXT_PUBLIC_API_URL = 'https://api.synaprule.local/';
     expect(getApiBaseUrl()).toBe('https://api.synaprule.local');
 

@@ -9,7 +9,9 @@ COPY apps/web/package.json ./apps/web/
 RUN pnpm install --filter @synaprule/web...
 
 FROM deps AS runner
+COPY tsconfig.base.json ./
 COPY packages/shared ./packages/shared
 COPY apps/web ./apps/web
+RUN pnpm --filter @synaprule/shared build
 EXPOSE 3000
 CMD ["pnpm", "--filter", "@synaprule/web", "dev"]

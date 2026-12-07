@@ -53,7 +53,7 @@ export class ApiClientError extends Error {
 export function getApiBaseUrl(): string {
   const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
   const base = configured && configured.length > 0 ? configured : 'http://localhost:4000';
-  return base.replace(/\/+$/, '');
+  return base.replace(/\/+$/, '').replace(/\/api\/v1$/, '');
 }
 
 async function parseErrorResponse(response: Response): Promise<ApiClientError> {
