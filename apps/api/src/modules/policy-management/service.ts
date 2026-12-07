@@ -15,6 +15,8 @@ import { BadRequestError, NotFoundError } from '../../shared/errors/app-error.js
 import type { AIGovernanceFacade } from '../ai-governance/index.js';
 import type { IngestionQueuePort, PolicyIngestionJobPayload } from './ingestion.queue.js';
 import type {
+  ClauseDocumentInfo,
+  HybridClauseCandidate,
   PolicyDocumentSummaryDto,
   PolicyManagementRepository,
   UpdatePolicyPackInput,
@@ -298,6 +300,35 @@ export class PolicyManagementService {
       return clauses.filter((c) => wanted.has(c.id));
     }
     return clauses;
+  }
+
+  public async getClausesWithDocumentsByIds(
+    tenantId: string,
+    clauseIds: readonly string[],
+  ): Promise<ClauseDocumentInfo[]> {
+    if (this.deps.repository.getClausesWithDocumentsByIds) {
+      return this.deps.repository.getClausesWithDocumentsByIds(tenantId, clauseIds);
+    }
+    return [];
+  }
+
+  public async searchHybridClauseCandidates(
+    tenantId: string,
+    queryText: string,
+    queryEmbedding: readonly number[],
+    policyPackId?: string,
+    limit = 20,
+  ): Promise<HybridClauseCandidate[]> {
+    if (this.deps.repository.searchHybridClauseCandidates) {
+      return this.deps.repository.searchHybridClauseCandidates(
+        tenantId,
+        queryText,
+        queryEmbedding,
+        policyPackId,
+        limit,
+      );
+    }
+    return [];
   }
 
   public async processIngestionJob(payload: PolicyIngestionJobPayload): Promise<void> {

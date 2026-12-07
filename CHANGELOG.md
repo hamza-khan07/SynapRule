@@ -2,6 +2,15 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.16-coaching] - 2026-12-07
+### Added
+- Implemented `coaching` module (`FR-5.1`, `FR-5.4`, `FR-5.6`, `FR-5.7`, `UC-09`, `UC-12`, SRDS `Algorithm 1`):
+  - `POST /api/v1/checks` and `GET /api/v1/checks/:checkId` in [`apps/api/src/modules/coaching/service.ts`](apps/api/src/modules/coaching/service.ts) and [`apps/api/src/modules/coaching/repository.ts`](apps/api/src/modules/coaching/repository.ts), following SRDS `Algorithm 1`: PII masking, deterministic rule evaluation (`tierUsed: RULES` fast-path), hybrid `tsvector` + `pgvector` candidate search + `/retrieve` re-ranking, `AIGovernanceFacade.runGovernedCompletion`, persistence of `Submission`/`CoachingCheck`/`Flag`/`Citation` rows inside `withTenantTransaction`, idempotency key support, and `COACHING_CHECK_COMPLETED` ledger events (with explicit `TODO` markers for deferred SemanticCache, NLI `sGnd`, and M7 `EscalationCase` creation).
+  - `POST /api/v1/coaching/ask` ("Ask the Policy") grounded in retrieved policy clauses with hydrated `CitationDto[]`, politely declining without LLM invocation when `/retrieve` reports `inScope: false` or no clauses match, with localized responses across `en`, `ur`, and `roman_urdu`.
+  - Extended [`apps/api/src/modules/policy-management/repository.ts`](apps/api/src/modules/policy-management/repository.ts) and [`service.ts`](apps/api/src/modules/policy-management/service.ts) with `getClausesWithDocumentsByIds` and `searchHybridClauseCandidates` (`tsvector` OR-semantics + `pgvector` cosine ranking) cleanly preserving module boundaries.
+  - Wired `/api/v1/checks` and `/api/v1/coaching` routers in [`apps/api/src/app.ts`](apps/api/src/app.ts) and [`apps/api/src/server.ts`](apps/api/src/server.ts), plus Supertest unit tests in [`apps/api/tests/unit/coaching.test.ts`](apps/api/tests/unit/coaching.test.ts).
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) (`FR-5.4`, `FR-5.7` marked `Tested`; `FR-5.1`, `FR-5.6`, `UC-09`, `UC-12` marked `In progress`).
+
 ## [0.1.15-rule-engine] - 2026-12-07
 ### Added
 - Implemented `rule-engine` module (`FR-3.5`–`FR-3.7`, `UC-07`, `UC-08`, `ADR-002`):

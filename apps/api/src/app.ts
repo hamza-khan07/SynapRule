@@ -2,6 +2,7 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express, type Request, type Response } from 'express';
 import helmet from 'helmet';
+import type { CoachingModule } from './modules/coaching/index.js';
 import type { OversightAuditModule } from './modules/oversight-audit/index.js';
 import type { PolicyManagementModule } from './modules/policy-management/index.js';
 import type { RuleEngineModule } from './modules/rule-engine/index.js';
@@ -25,6 +26,7 @@ export interface CreateAppOptions {
   oversightAudit?: Pick<OversightAuditModule, 'auditRouter'>;
   policyManagement?: Pick<PolicyManagementModule, 'policyRouter'>;
   ruleEngine?: Pick<RuleEngineModule, 'ruleRouter'>;
+  coaching?: Pick<CoachingModule, 'checksRouter' | 'coachingRouter'>;
 }
 
 /**
@@ -109,6 +111,11 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   if (options.ruleEngine) {
     app.use('/api/v1/rules', options.ruleEngine.ruleRouter);
+  }
+
+  if (options.coaching) {
+    app.use('/api/v1/checks', options.coaching.checksRouter);
+    app.use('/api/v1/coaching', options.coaching.coachingRouter);
   }
 
   app.use(notFoundHandler);

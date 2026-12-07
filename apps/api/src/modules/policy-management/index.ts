@@ -16,7 +16,9 @@ import {
 } from './ingestion.queue.js';
 import {
   PrismaPolicyManagementRepository,
+  type ClauseDocumentInfo,
   type ClauseWithEmbeddingInput,
+  type HybridClauseCandidate,
   type PolicyDocumentSummaryDto,
   type PolicyManagementRepository,
   type UpdatePolicyPackInput,
@@ -34,7 +36,9 @@ export {
   POLICY_INGESTION_QUEUE,
   PolicyManagementService,
   PrismaPolicyManagementRepository,
+  type ClauseDocumentInfo,
   type ClauseWithEmbeddingInput,
+  type HybridClauseCandidate,
   type IngestionQueuePort,
   type ObjectStoragePort,
   type PolicyDocumentSummaryDto,

@@ -54,6 +54,21 @@ export interface DocumentVersionWithObjectKey extends DocumentVersionDto {
   objectKey: string;
 }
 
+export interface ClauseDocumentInfo {
+  clauseId: string;
+  documentId: string;
+  documentTitle: string;
+  policyPackId: string;
+  sectionNo: string | null;
+  heading: string | null;
+  body: string;
+}
+
+export interface HybridClauseCandidate extends ClauseDocumentInfo {
+  keywordRank: number | null;
+  vectorRank: number | null;
+}
+
 export interface PolicyManagementRepository {
   listPolicyPacks(tenantId: string): Promise<PolicyPackDto[]>;
   getPolicyPackById(tenantId: string, policyPackId: string): Promise<PolicyPackDto | null>;
@@ -88,6 +103,17 @@ export interface PolicyManagementRepository {
     policyPackId: string,
     clauseIds?: readonly string[],
   ): Promise<ClauseDto[]>;
+  getClausesWithDocumentsByIds?(
+    tenantId: string,
+    clauseIds: readonly string[],
+  ): Promise<ClauseDocumentInfo[]>;
+  searchHybridClauseCandidates?(
+    tenantId: string,
+    queryText: string,
+    queryEmbedding: readonly number[],
+    policyPackId?: string,
+    limit?: number,
+  ): Promise<HybridClauseCandidate[]>;
 }
 
 function mapPolicyPack(row: {
@@ -499,6 +525,171 @@ export class PrismaPolicyManagementRepository implements PolicyManagementReposit
           },
         });
         return rows;
+      },
+      this.dbOptions,
+    );
+  }
+
+  public async getClausesWithDocumentsByIds(
+    tenantId: string,
+    clauseIds: readonly string[],
+  ): Promise<ClauseDocumentInfo[]> {
+    const uniqueIds = Array.from(new Set(clauseIds));
+    if (uniqueIds.length === 0) {
+      return [];
+    }
+
+    return withTenantTransaction(
+      this.prisma,
+      tenantId,
+      async (tx) => {
+        const rows = await tx.clause.findMany({
+          where: { id: { in: uniqueIds } },
+          select: {
+            id: true,
+            sectionNo: true,
+            heading: true,
+            body: true,
+            documentVersion: {
+              select: {
+                document: {
+                  select: {
+                    id: true,
+                    title: true,
+                    policyPackId: true,
+                  },
+                },
+              },
+            },
+          },
+        });
+
+        return rows.map((row) => ({
+          clauseId: row.id,
+          documentId: row.documentVersion.document.id,
+          documentTitle: row.documentVersion.document.title,
+          policyPackId: row.documentVersion.document.policyPackId,
+          sectionNo: row.sectionNo,
+          heading: row.heading,
+          body: row.body,
+        }));
+      },
+      this.dbOptions,
+    );
+  }
+
+  public async searchHybridClauseCandidates(
+    tenantId: string,
+    queryText: string,
+    queryEmbedding: readonly number[],
+    policyPackId?: string,
+    limit = 20,
+  ): Promise<HybridClauseCandidate[]> {
+    const safeLimit = Math.max(1, Math.min(50, Math.trunc(limit)));
+    const vectorLiteral = `[${queryEmbedding.map((n) => (Number.isFinite(n) ? n : 0)).join(',')}]`;
+    const packFilterUuid = policyPackId ?? null;
+
+    return withTenantTransaction(
+      this.prisma,
+      tenantId,
+      async (tx) => {
+        const keywordRows = await tx.$queryRaw<
+          Array<{
+            clause_id: string;
+            document_id: string;
+            document_title: string;
+            policy_pack_id: string;
+            section_no: string | null;
+            heading: string | null;
+            body: string;
+            keyword_rank: number;
+          }>
+        >`
+          WITH q AS (
+            SELECT to_tsquery('simple', nullif(replace(plainto_tsquery('simple', ${queryText})::text, ' & ', ' | '), '')) AS tsq
+          )
+          SELECT c.id::text AS clause_id,
+                 pd.id::text AS document_id,
+                 pd.title AS document_title,
+                 pd.policy_pack_id::text AS policy_pack_id,
+                 c.section_no,
+                 c.heading,
+                 c.body,
+                 row_number() OVER (ORDER BY ts_rank_cd(c.search_vector, q.tsq) DESC)::int AS keyword_rank
+          FROM clause c
+          JOIN document_version dv ON dv.id = c.document_version_id
+          JOIN policy_document pd ON pd.id = dv.document_id
+          CROSS JOIN q
+          WHERE q.tsq IS NOT NULL
+            AND c.search_vector @@ q.tsq
+            AND (${packFilterUuid}::uuid IS NULL OR pd.policy_pack_id = ${packFilterUuid}::uuid)
+          ORDER BY keyword_rank
+          LIMIT ${safeLimit}
+        `;
+
+        const vectorRows = await tx.$queryRaw<
+          Array<{
+            clause_id: string;
+            document_id: string;
+            document_title: string;
+            policy_pack_id: string;
+            section_no: string | null;
+            heading: string | null;
+            body: string;
+            vector_rank: number;
+          }>
+        >`
+          SELECT c.id::text AS clause_id,
+                 pd.id::text AS document_id,
+                 pd.title AS document_title,
+                 pd.policy_pack_id::text AS policy_pack_id,
+                 c.section_no,
+                 c.heading,
+                 c.body,
+                 row_number() OVER (ORDER BY c.embedding <=> ${vectorLiteral}::vector(384))::int AS vector_rank
+          FROM clause c
+          JOIN document_version dv ON dv.id = c.document_version_id
+          JOIN policy_document pd ON pd.id = dv.document_id
+          WHERE c.embedding IS NOT NULL
+            AND (${packFilterUuid}::uuid IS NULL OR pd.policy_pack_id = ${packFilterUuid}::uuid)
+          ORDER BY vector_rank
+          LIMIT ${safeLimit}
+        `;
+
+        const merged = new Map<string, HybridClauseCandidate>();
+        for (const row of keywordRows) {
+          merged.set(row.clause_id, {
+            clauseId: row.clause_id,
+            documentId: row.document_id,
+            documentTitle: row.document_title,
+            policyPackId: row.policy_pack_id,
+            sectionNo: row.section_no,
+            heading: row.heading,
+            body: row.body,
+            keywordRank: Number(row.keyword_rank),
+            vectorRank: null,
+          });
+        }
+        for (const row of vectorRows) {
+          const existing = merged.get(row.clause_id);
+          if (existing) {
+            existing.vectorRank = Number(row.vector_rank);
+          } else {
+            merged.set(row.clause_id, {
+              clauseId: row.clause_id,
+              documentId: row.document_id,
+              documentTitle: row.document_title,
+              policyPackId: row.policy_pack_id,
+              sectionNo: row.section_no,
+              heading: row.heading,
+              body: row.body,
+              keywordRank: null,
+              vectorRank: Number(row.vector_rank),
+            });
+          }
+        }
+
+        return Array.from(merged.values());
       },
       this.dbOptions,
     );

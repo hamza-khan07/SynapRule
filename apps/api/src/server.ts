@@ -2,6 +2,7 @@ import { Redis } from 'ioredis';
 import { createApp } from './app.js';
 import { getEnv } from './config/env.js';
 import { createAIGovernanceModule } from './modules/ai-governance/index.js';
+import { createCoachingModule } from './modules/coaching/index.js';
 import { createOversightAuditModule } from './modules/oversight-audit/index.js';
 import {
   BullMqPolicyIngestionQueue,
@@ -86,6 +87,15 @@ async function main(): Promise<void> {
     auth: tenancyIdentity,
   });
 
+  const coaching = createCoachingModule({
+    prisma,
+    ruleEngine: ruleEngine.service,
+    policyRetrieval: policyManagement.service,
+    aiGovernance: aiGovernance.facade,
+    eventBus,
+    auth: tenancyIdentity,
+  });
+
   const app = createApp({
     webOrigin: env.WEB_ORIGIN,
     eventBus,
@@ -93,6 +103,7 @@ async function main(): Promise<void> {
     oversightAudit,
     policyManagement,
     ruleEngine,
+    coaching,
     checkDatabase: async () => {
       await prisma.$queryRaw`SELECT 1`;
       return true;
