@@ -12,9 +12,7 @@ import {
 } from '../../src/modules/ai-governance/index.js';
 
 const TENANT_ID = '11111111-1111-4111-8111-111111111111';
-const DOC_VERSION_ID = '22222222-2222-4222-8222-222222222222';
 const CLAUSE_ID = '33333333-3333-4333-8333-333333333333';
-const DOC_ID = '44444444-4444-4444-8444-444444444444';
 
 class InMemoryCostGovernorRepository implements CostGovernorRepository {
   public limits: TenantBudgetLimits;
@@ -186,14 +184,16 @@ describe('AIGovernanceFacade and internal AiServiceClient', () => {
     const repo = new InMemoryCostGovernorRepository();
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
-      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
 
       if (url.endsWith('/embed')) {
+        const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+        expect(body.input_type).toBe('query');
         expect((body.texts as string[])[0]).not.toContain('12345-1234567-1');
         return new Response(
           JSON.stringify({
             model: 'intfloat/multilingual-e5-small',
-            dim: 384,
+            dimension: 384,
+            count: 1,
             embeddings: [Array.from({ length: 384 }, () => 0.01)],
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
@@ -201,14 +201,21 @@ describe('AIGovernanceFacade and internal AiServiceClient', () => {
       }
 
       if (url.endsWith('/parse')) {
+        expect(init?.body).toBeInstanceOf(FormData);
+        const uploaded = (init?.body as FormData).get('file');
+        expect(uploaded).toBeInstanceOf(Blob);
         return new Response(
           JSON.stringify({
+            filename: 'aml.pdf',
+            content_type: 'pdf',
+            page_count: 2,
+            clause_count: 1,
             clauses: [
               {
                 section_no: '4.1',
                 heading: 'Customer Identification',
                 body: 'Verify CNIC for cash deposits above PKR 2,000,000.',
-                order_index: 0,
+                order: 1,
               },
             ],
           }),
@@ -217,21 +224,32 @@ describe('AIGovernanceFacade and internal AiServiceClient', () => {
       }
 
       if (url.endsWith('/retrieve')) {
+        const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
         expect(String(body.query)).not.toContain('12345-1234567-1');
         expect(String(body.query)).toContain('<<PII_CNIC_1>>');
+        expect(Array.isArray(body.candidates)).toBe(true);
         return new Response(
           JSON.stringify({
+            query: String(body.query),
             results: [
               {
                 clause_id: CLAUSE_ID,
-                document_id: DOC_ID,
-                document_title: 'AML SOP',
                 section_no: '4.1',
                 heading: 'Customer Identification',
                 body: 'Verify <<PII_CNIC_1>> before onboarding.',
                 score: 0.92,
+                rrf_score: 0.032,
+                keyword_rank: 1,
+                vector_rank: 1,
+                rank: 1,
               },
             ],
+            count: 1,
+            top_k: 3,
+            in_scope: true,
+            best_score: 0.92,
+            threshold: 0.35,
+            model: 'intfloat/multilingual-e5-small',
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
@@ -251,25 +269,38 @@ describe('AIGovernanceFacade and internal AiServiceClient', () => {
       texts: ['Verify CNIC 12345-1234567-1'],
       mode: 'query',
     });
-    expect(embedRes.dim).toBe(384);
+    expect(embedRes.dimension).toBe(384);
+    expect(embedRes.count).toBe(1);
 
     const parseRes = await facade.parseDocument({
       tenantId: TENANT_ID,
-      documentVersionId: DOC_VERSION_ID,
-      objectKey: 'tenants/demo/aml.pdf',
+      fileName: 'aml.pdf',
       format: DocumentFormat.PDF,
+      buffer: Buffer.from('%PDF-1.4 sample policy'),
     });
+    expect(parseRes.pageCount).toBe(2);
     expect(parseRes.clauses[0]).toMatchObject({
       sectionNo: '4.1',
-      orderIndex: 0,
+      orderIndex: 1,
     });
 
     const retrieveRes = await facade.retrieveClauses({
       tenantId: TENANT_ID,
       query: 'Check CNIC 12345-1234567-1 requirement',
+      candidates: [
+        {
+          clauseId: CLAUSE_ID,
+          sectionNo: '4.1',
+          heading: 'Customer Identification',
+          body: 'Verify <<PII_CNIC_1>> before onboarding.',
+          keywordRank: 1,
+          vectorRank: 1,
+        },
+      ],
       topK: 3,
     });
     expect(retrieveRes.maskedQuery).toContain('<<PII_CNIC_1>>');
+    expect(retrieveRes.inScope).toBe(true);
     expect(retrieveRes.results[0]?.body).toBe('Verify 12345-1234567-1 before onboarding.');
 
     expect(repo.logs).toHaveLength(3);

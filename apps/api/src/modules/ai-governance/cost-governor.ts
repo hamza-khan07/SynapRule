@@ -13,6 +13,12 @@ export interface TenantSpendSummary {
   monthlySpentUsd: number;
 }
 
+export interface TenantGovernanceConfig extends TenantBudgetLimits {
+  confidenceThreshold: number;
+  dataSovereign: boolean;
+  providerOrder: LlmProviderType[];
+}
+
 export interface RecordAiUsageInput {
   tenantId: string;
   modelTier: ModelTier;
@@ -41,6 +47,7 @@ export interface CostGovernorRepository {
     dayStartUtc: Date,
     monthStartUtc: Date,
   ): Promise<{ limits: TenantBudgetLimits; spend: TenantSpendSummary } | null>;
+  getTenantGovernanceConfig?(tenantId: string): Promise<TenantGovernanceConfig | null>;
   insertUsageLog(input: RecordAiUsageInput): Promise<AiUsageLogDto>;
 }
 
@@ -97,6 +104,47 @@ export class PrismaCostGovernorRepository implements CostGovernorRepository {
             dailySpentUsd: Number(dailyAgg._sum.costUsd ?? 0),
             monthlySpentUsd: Number(monthlyAgg._sum.costUsd ?? 0),
           },
+        };
+      },
+      this.dbOptions,
+    );
+  }
+
+  public async getTenantGovernanceConfig(tenantId: string): Promise<TenantGovernanceConfig | null> {
+    return withTenantTransaction(
+      this.prisma,
+      tenantId,
+      async (tx) => {
+        const tenant = await tx.tenant.findUnique({
+          where: { id: tenantId },
+          select: {
+            budgetDaily: true,
+            budgetMonthly: true,
+            confidenceThreshold: true,
+            dataSovereign: true,
+            providerOrder: true,
+          },
+        });
+        if (!tenant) {
+          return null;
+        }
+
+        const providerOrder = tenant.providerOrder
+          .map((item) => item.toUpperCase())
+          .filter(
+            (item): item is LlmProviderType =>
+              item === LlmProviderType.OLLAMA || item === LlmProviderType.CLOUD,
+          );
+
+        return {
+          budgetDailyUsd: Number(tenant.budgetDaily),
+          budgetMonthlyUsd: Number(tenant.budgetMonthly),
+          confidenceThreshold: Number(tenant.confidenceThreshold),
+          dataSovereign: tenant.dataSovereign,
+          providerOrder:
+            providerOrder.length > 0
+              ? providerOrder
+              : [LlmProviderType.OLLAMA, LlmProviderType.CLOUD],
         };
       },
       this.dbOptions,
@@ -278,6 +326,34 @@ export class CostGovernor {
       });
     }
     return check;
+  }
+
+  public async getGovernanceConfig(tenantIdInput: string): Promise<TenantGovernanceConfig> {
+    const tenantId = UuidSchema.parse(tenantIdInput);
+    if (this.options.repository.getTenantGovernanceConfig) {
+      const config = await this.options.repository.getTenantGovernanceConfig(tenantId);
+      if (!config) {
+        throw new NotFoundError('Tenant not found for AI governance config');
+      }
+      return config;
+    }
+
+    const current = this.now();
+    const record = await this.options.repository.getTenantBudgetAndSpend(
+      tenantId,
+      getUtcDayStart(current),
+      getUtcMonthStart(current),
+    );
+    if (!record) {
+      throw new NotFoundError('Tenant not found for AI governance config');
+    }
+
+    return {
+      ...record.limits,
+      confidenceThreshold: 0.7,
+      dataSovereign: false,
+      providerOrder: [LlmProviderType.OLLAMA, LlmProviderType.CLOUD],
+    };
   }
 
   public async recordUsage(input: RecordAiUsageInput): Promise<AiUsageLogDto> {

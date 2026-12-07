@@ -2,6 +2,125 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.23-role-screens] - 2026-12-07
+### Added
+- Role screens in `apps/web` (`FR-5.1`, `FR-5.4`, `FR-5.6`, `FR-7.4`, `FR-7.7`, `FR-7.2`, `FR-9.1`; `UC-09`, `UC-11`, `UC-12`, `UC-14`, `UC-17`, `UC-18`). See [`docs/ADMIN_CONSOLE.md`](docs/ADMIN_CONSOLE.md).
+  - Agent home (`/agent`): start a check or ask a question, active rules to watch, and checks run in this browser.
+  - Submit Task Check (`/coaching/submit`): task form inferred from the active rules' JSON-Logic, flags shown under the field they apply to with severity, reason, confidence and expandable clause citations, and override with written justification.
+  - Ask the Policy (`/coaching/ask`): chat with cited answers, confidence and tier, follow-up suggestions, out-of-scope and abstained states.
+  - Language switcher (English / اردو / Roman Urdu) in the top bar. Agent screens are translated, Urdu renders right-to-left in Noto Naskh Arabic, and the choice is sent as `language` on checks and questions.
+  - Reviewer Queue (`/reviewer`): SLA countdowns, filters, case drawer, approve / reject / return with confirmation, and the signed verdict digest.
+  - Audit Ledger (`/audit`): on-demand verification of the whole ledger or an entry range, with tamper results and session history.
+  - Analytics & Risk (`/analytics`): adherence, checks, flagged share, override ratio, violations by clause, check outcomes and AI cost per check for 7 / 30 / 90 days or all time.
+  - Endpoint wrappers for checks, ask, overrides, cases, verdicts, ledger verification and KPIs.
+  - 7 Vitest tests in [`apps/web/tests/coaching.test.ts`](apps/web/tests/coaching.test.ts) for field inference, task templates, value coercion and translation.
+### Changed
+- `Field` accepts a string for `optional` so translated forms can label optional fields.
+### Known gaps
+- G-11 to G-17 in `docs/ADMIN_CONSOLE.md` (case details, own check history, ledger entries, saving the user language, teams, task templates, translated navigation).
+- Screens were browser-tested against a mock API. They were not run end-to-end against the seeded Docker stack.
+
+## [0.1.22-admin-console] - 2026-12-07
+### Added
+- Enterprise admin console in `apps/web` (`FR-1.1`, `FR-1.8`, `FR-3.1`, `FR-3.5`–`FR-3.7`, `UC-02`, `UC-03`, `UC-05`, `UC-07`). See [`docs/ADMIN_CONSOLE.md`](docs/ADMIN_CONSOLE.md).
+  - Design system: light theme tokens, IBM Plex Sans/Mono, status palette, elevation levels, and new primitives (dialog, sheet, dropdown menu, popover, tooltip, toaster, table, field, switch, progress, tabs, segmented control, skeleton).
+  - Shell: collapsible sidebar with saved state, mobile drawer, breadcrumb, Ctrl/Cmd+K command palette, notifications popover, profile menu, and Overview/Settings entries. Admin Users now appears for platform super admins.
+  - New `/overview` (role-adaptive KPIs, tenants, service health, quick actions) and `/settings` (profile, session security, interface preferences, API endpoint).
+  - Tenant Management, Admin Users, Policies (drag-and-drop upload with real progress, live pipeline status, retry), Rules (visual JSON-Logic builder with nested groups and live preview, NL compiler review, version history with compare/rollback) and Governance (budget meters, 14-day spend chart, limits, confidence threshold slider, confirmation).
+  - Typed endpoint wrappers in `src/lib/api/endpoints.ts`, XHR upload with progress, `useResource` hook, shared-schema form validation, and clearly separated preview data in `src/lib/preview`.
+  - 9 Vitest tests for the rule builder and line diff in [`apps/web/tests/rule-builder.test.ts`](apps/web/tests/rule-builder.test.ts).
+  - Opt-in dev proxy in `next.config.mjs` (`API_PROXY_TARGET`) for same-origin cookies in local development.
+### Changed
+- Replaced the placeholder admin pages (`admin/policies`, `admin/rules`, `admin/users`, `admin/governance`, `super-admin/tenants`). Admin roles now land on `/overview`.
+- Resized the login password toggle to match the new input height.
+### Known gaps
+- Endpoints the console needs but the API lacks are listed as G-1 to G-10 in `docs/ADMIN_CONSOLE.md`. Those screens use labelled preview data and never report a save that did not happen.
+
+## [0.1.21-web-dashboard-placeholders] - 2026-12-07
+### Fixed
+- Added shared [`ModulePlaceholder`](apps/web/src/components/shell/module-placeholder.tsx) component and exported React default page components across all 11 dashboard placeholder routes (`admin/policies`, `admin/rules`, `admin/users`, `admin/governance`, `agent`, `analytics`, `audit`, `coaching/ask`, `coaching/submit`, `reviewer`, `super-admin/tenants`) so Next.js renders every role-filtered landing page cleanly after login.
+
+## [0.1.20-docker-runtime-fixes] - 2026-12-07
+### Fixed
+- Fixed full-stack Docker Compose startup and Next.js 14 runtime compatibility:
+  - Replaced `minio/minio:latest` with `pgsty/minio:latest` in [`docker-compose.yml`](docker-compose.yml) to resolve Docker Hub pull access failures.
+  - Added root [`.dockerignore`](.dockerignore) to keep host `node_modules`, `.next`, `.env`, and `.venv` out of Docker build contexts.
+  - Updated [`apps/api/Dockerfile`](apps/api/Dockerfile) and [`apps/web/Dockerfile`](apps/web/Dockerfile) to copy `tsconfig.base.json` before building `@synaprule/shared`, install `openssl` + `ca-certificates` for Prisma Client in `apps/api`, and build `@synaprule/shared` in `apps/web`.
+  - Replaced `next.config.ts` with Next.js 14–compatible [`apps/web/next.config.mjs`](apps/web/next.config.mjs).
+  - Normalized [`apps/web/src/lib/api-client.ts`](apps/web/src/lib/api-client.ts) (`getApiBaseUrl`) to strip trailing `/api/v1` from `NEXT_PUBLIC_API_URL` without duplicating the API prefix, with test coverage in [`apps/web/tests/shell-auth.test.ts`](apps/web/tests/shell-auth.test.ts).
+  - Normalized [`infra/sql/02_configure_app_user.sh`](infra/sql/02_configure_app_user.sh) to LF line endings and added [`.gitattributes`](.gitattributes) (`*.sh text eol=lf`) so PostgreSQL init scripts execute cleanly on Windows checkouts.
+
+## [0.1.19-web-shell-login] - 2026-12-07
+### Added
+- Set up `apps/web` foundation, authentication UX, and role-filtered dashboard shell (`FR-C.1`–`FR-C.3`, `UC-01`):
+  - Configured shadcn/ui (`components.json`), CSS design tokens (`globals.css`), `tailwind.config.ts`, `cn` utility (`src/lib/utils.ts`), and accessible UI primitives in [`apps/web/src/components/ui/`](apps/web/src/components/ui/button.tsx) (`button`, `card`, `input`, `label`, `badge`, `alert`).
+  - Implemented cookie-auth HTTP client (`credentials: 'include'`, `NEXT_PUBLIC_API_URL`, `ApiClientError`) in [`apps/web/src/lib/api-client.ts`](apps/web/src/lib/api-client.ts) and role-filtered navigation registry in [`apps/web/src/lib/navigation.ts`](apps/web/src/lib/navigation.ts).
+  - Implemented root layout/redirect ([`layout.tsx`](apps/web/src/app/layout.tsx), [`page.tsx`](apps/web/src/app/page.tsx)), accessible [`/login`](apps/web/src/app/login/page.tsx) with password visibility toggle and `423 ACCOUNT_LOCKED` 15-minute lockout alerts, and [`DashboardShell`](apps/web/src/components/shell/dashboard-shell.tsx) / [`(dashboard)/layout.tsx`](apps/web/src/app/(dashboard)/layout.tsx) with role-filtered sidebar navigation and sign-out.
+  - Added Vitest tests for cookie API client & role navigation in [`apps/web/tests/shell-auth.test.ts`](apps/web/tests/shell-auth.test.ts).
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) (`FR-C.3` and `UC-01` marked `Tested`).
+
+## [0.1.18-analytics-risk] - 2026-12-07
+### Added
+- Implemented `analytics-risk` KPIs (`FR-9.1`, `UC-17`, `ADR-002`):
+  - Read-only [`PrismaAnalyticsRepository`](apps/api/src/modules/analytics-risk/repository.ts) executing tenant-scoped aggregate SQL (`FORCE ROW LEVEL SECURITY` via `withTenantTransaction`) across `coaching_check`, `submission`, `flag`, `citation`, `clause`, and `ai_usage_log`.
+  - [`AnalyticsRiskService`](apps/api/src/modules/analytics-risk/service.ts), [`AnalyticsRiskController`](apps/api/src/modules/analytics-risk/controller.ts), and `GET /api/v1/analytics/kpis` ([routes.ts](apps/api/src/modules/analytics-risk/routes.ts)) computing `adherencePercentage`, `totalChecks`, `flaggedChecks`, `overrideRatio`, `costPerResolutionUsd`, and `violationsByClause` with `from`/`to` date range and `teamId` filtering, gated by `MANAGER`/`COMPLIANCE_OFFICER`/`TENANT_ADMIN`/`AUDITOR` RBAC.
+  - Wired `/api/v1/analytics` in [`apps/api/src/app.ts`](apps/api/src/app.ts) and [`apps/api/src/server.ts`](apps/api/src/server.ts); added Supertest unit tests in [`apps/api/tests/unit/analytics-risk.test.ts`](apps/api/tests/unit/analytics-risk.test.ts).
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) (`FR-9.1` marked `Tested`; `UC-17` marked `In progress`).
+
+## [0.1.17-oversight-workflow] - 2026-12-07
+### Added
+- Implemented `oversight-audit` override, escalation queue, and reviewer verdict workflow (`FR-4.7`, `FR-7.4`, `FR-7.5`, `FR-7.7`, `UC-11`, `UC-14`, `SRDS Table 5.5` & `Table 5.6`):
+  - Added [`PrismaOversightRepository`](apps/api/src/modules/oversight-audit/repository.ts) (`escalation_case` & `verdict` under `FORCE RLS`) and [`OversightService`](apps/api/src/modules/oversight-audit/oversight.service.ts):
+    - `POST /api/v1/oversight/overrides` & `POST /api/v1/oversight/flags/:flagId/override`: enforces written justification (`>= 10` chars), blocks `nonOverridable` deterministic flags (`400 NON_OVERRIDABLE_FLAG`), marks `LOW`/`MEDIUM` overrides `OVERRIDDEN`, and routes `HIGH`/`CRITICAL` overrides into `escalation_case` with severity-based `slaDueAt`.
+    - Wired `CoachingService` abstention handling ([`apps/api/src/modules/coaching/service.ts`](apps/api/src/modules/coaching/service.ts) & [`repository.ts`](apps/api/src/modules/coaching/repository.ts)) so checks below tenant `confidenceThreshold` (`ABSTAINED`) automatically create an `EscalationCase` with SLA due date.
+    - Reviewer escalation queue (`GET /api/v1/oversight/cases`, `GET /api/v1/oversight/cases/:caseId` ordered by `slaDueAt ASC`) and signed human verdicts (`POST /api/v1/oversight/cases/:caseId/verdict` supporting `APPROVE`, `REJECT`, `RETURN` + `feedbackLabel` + SHA-256 `signatureDigest`, restricted strictly to `COMPLIANCE_OFFICER` / `TENANT_ADMIN`).
+    - Emits `OVERSIGHT_FLAG_OVERRIDDEN`, `OVERSIGHT_CASE_ESCALATED`, and `OVERSIGHT_VERDICT_RECORDED` ledger events for every state transition (`OVERRIDE`, `ESCALATION_CREATED`, `VERDICT`).
+  - Wired `/api/v1/oversight` routes in [`apps/api/src/app.ts`](apps/api/src/app.ts) and [`apps/api/src/server.ts`](apps/api/src/server.ts); added Supertest unit tests in [`apps/api/tests/unit/oversight-workflow.test.ts`](apps/api/tests/unit/oversight-workflow.test.ts).
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) (`FR-4.7`, `FR-7.4`, `FR-7.5`, `FR-7.7` marked `Tested`; `UC-11`, `UC-14` marked `In progress`).
+
+## [0.1.16-coaching] - 2026-12-07
+### Added
+- Implemented `coaching` module (`FR-5.1`, `FR-5.4`, `FR-5.6`, `FR-5.7`, `UC-09`, `UC-12`, SRDS `Algorithm 1`):
+  - `POST /api/v1/checks` and `GET /api/v1/checks/:checkId` in [`apps/api/src/modules/coaching/service.ts`](apps/api/src/modules/coaching/service.ts) and [`apps/api/src/modules/coaching/repository.ts`](apps/api/src/modules/coaching/repository.ts), following SRDS `Algorithm 1`: PII masking, deterministic rule evaluation (`tierUsed: RULES` fast-path), hybrid `tsvector` + `pgvector` candidate search + `/retrieve` re-ranking, `AIGovernanceFacade.runGovernedCompletion`, persistence of `Submission`/`CoachingCheck`/`Flag`/`Citation` rows inside `withTenantTransaction`, idempotency key support, and `COACHING_CHECK_COMPLETED` ledger events (with explicit `TODO` markers for deferred SemanticCache, NLI `sGnd`, and M7 `EscalationCase` creation).
+  - `POST /api/v1/coaching/ask` ("Ask the Policy") grounded in retrieved policy clauses with hydrated `CitationDto[]`, politely declining without LLM invocation when `/retrieve` reports `inScope: false` or no clauses match, with localized responses across `en`, `ur`, and `roman_urdu`.
+  - Extended [`apps/api/src/modules/policy-management/repository.ts`](apps/api/src/modules/policy-management/repository.ts) and [`service.ts`](apps/api/src/modules/policy-management/service.ts) with `getClausesWithDocumentsByIds` and `searchHybridClauseCandidates` (`tsvector` OR-semantics + `pgvector` cosine ranking) cleanly preserving module boundaries.
+  - Wired `/api/v1/checks` and `/api/v1/coaching` routers in [`apps/api/src/app.ts`](apps/api/src/app.ts) and [`apps/api/src/server.ts`](apps/api/src/server.ts), plus Supertest unit tests in [`apps/api/tests/unit/coaching.test.ts`](apps/api/tests/unit/coaching.test.ts).
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) (`FR-5.4`, `FR-5.7` marked `Tested`; `FR-5.1`, `FR-5.6`, `UC-09`, `UC-12` marked `In progress`).
+
+## [0.1.15-rule-engine] - 2026-12-07
+### Added
+- Implemented `rule-engine` module (`FR-3.5`–`FR-3.7`, `UC-07`, `UC-08`, `ADR-002`):
+  - Rule CRUD (`GET/POST /api/v1/rules`, `GET/PATCH/DELETE /api/v1/rules/:ruleId`, `GET/POST /api/v1/rules/:ruleId/versions`) backed by [`PrismaRuleEngineRepository`](apps/api/src/modules/rule-engine/repository.ts) inside `withTenantTransaction` (`FORCE RLS` on `rule`, `rule_version`, `rule_clause`).
+  - JSON-Logic expression validation + dry-run safety checks using shared `validateJsonLogic` / `evaluateRuleCondition` / `evaluateRulesBatch` from [`packages/shared`](packages/shared/src/rule-logic/index.ts), and pack/clause ownership verification via `PolicyLookupPort` on [`PolicyManagementService`](apps/api/src/modules/policy-management/service.ts).
+  - English and Urdu natural-language rule compilation (`POST /api/v1/rules/compile`) through [`AIGovernanceFacade`](apps/api/src/modules/ai-governance/facade.ts), returning validated `{ logic, referencedFields, suggestedSeverity, explanation, valid }` (or `422 INVALID_COMPILED_RULE`) strictly for human review prior to saving (`FR-3.6`, `SF-01`).
+  - Immutable rule versioning, activation (`POST /api/v1/rules/:ruleId/versions/:versionId/activate`), and one-click rollback (`POST /api/v1/rules/:ruleId/rollback`) emitting `RULE_CREATED`, `RULE_ACTIVATED`, and `RULE_ROLLED_BACK` ledger events via [`packages/shared/src/events/index.ts`](packages/shared/src/events/index.ts).
+  - Wired `/api/v1/rules` routes in [`apps/api/src/app.ts`](apps/api/src/app.ts) and [`apps/api/src/server.ts`](apps/api/src/server.ts), plus Supertest unit tests in [`apps/api/tests/unit/rule-engine.test.ts`](apps/api/tests/unit/rule-engine.test.ts).
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) (`FR-3.6`, `FR-3.7` marked `Tested`; `FR-3.5`, `UC-07`, `UC-08` marked `In progress`).
+
+## [0.1.14-ai-governance-pipeline] - 2026-12-07
+### Added
+- Completed the 7-step `AIGovernance` pipeline (`docs/ARCHITECTURE.md` §3, `FR-4.1`, `FR-4.3`–`FR-4.7`):
+  - `LLMProvider` contract and HTTP adapters: [`CloudLLMAdapter`](apps/api/src/modules/ai-governance/adapters/cloud-llm.adapter.ts) (OpenAI-compatible `/chat/completions` + token cost estimation) and [`OllamaLLMAdapter`](apps/api/src/modules/ai-governance/adapters/ollama.adapter.ts) (local `/api/chat`, zero external cost) in [`apps/api/src/modules/ai-governance/adapters/llm-provider.ts`](apps/api/src/modules/ai-governance/adapters/llm-provider.ts).
+  - [`ModelRouter`](apps/api/src/modules/ai-governance/model-router.ts) enforcing `dataSovereign` local-only execution, automatic fallback across configured providers, automatic local Ollama fallback when paid budget is exhausted, and `SMALL -> LARGE` escalation when `selfConfidence < 0.7` (SRDS `Table 5.7` & `Algorithm 1`).
+  - [`DeterministicValidator`](apps/api/src/modules/ai-governance/deterministic-validator.ts) enforcing "rules always win" over AI suggestions, running deterministic `required_field`/`regex`/`numeric_threshold` checks, detecting contradictions with passing rules, and filtering ungrounded `clauseId` citations.
+  - [`ConfidenceScorer`](apps/api/src/modules/ai-governance/confidence-scorer.ts) implementing SRDS `Algorithm 2` (`0.30*sRet + 0.25*sRule + 0.20*sCons + 0.25*sGnd`, `0.8x` penalty on removed statements, 2-decimal rounding, and abstention below `tenant.confidenceThreshold`).
+  - Wired `runGovernedCompletion` in [`AIGovernanceFacade`](apps/api/src/modules/ai-governance/facade.ts), tenant governance config lookup in [`CostGovernor`](apps/api/src/modules/ai-governance/cost-governor.ts), module exports in [`index.ts`](apps/api/src/modules/ai-governance/index.ts), and env configuration in [`server.ts`](apps/api/src/server.ts).
+  - Added fake-adapter unit tests covering routing, fallbacks, deterministic overrides, Algorithm 2 scoring, abstention, unmasking, usage logs, and redacted audit events in [`apps/api/tests/unit/ai-governance-pipeline.test.ts`](apps/api/tests/unit/ai-governance-pipeline.test.ts).
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) (`FR-4.5`, `FR-4.6` marked `Tested`; `FR-4.1`, `FR-4.7` marked `In progress`).
+
+## [0.1.13-policy-management] - 2026-12-07
+### Added
+- Implemented `policy-management` module (`FR-1.1`, `FR-1.8`, `UC-05`, `ADR-002`):
+  - Policy Pack CRUD (`GET/POST /api/v1/policies/packs`, `GET/PATCH/DELETE /api/v1/policies/packs/:packId`) with RBAC (`TENANT_ADMIN`/`COMPLIANCE_OFFICER` write, tenant roles read) and domain/ledger event emission (`POLICY_PACK_CREATED`).
+  - PDF/DOCX document upload (`<= 50 MB`, magic-byte validation, SHA-256 checksum, `multipart/form-data`) stored in MinIO S3 via [`apps/api/src/modules/policy-management/storage.ts`](apps/api/src/modules/policy-management/storage.ts).
+  - BullMQ async ingestion queue & worker (`policy-ingestion`) in [`apps/api/src/modules/policy-management/ingestion.queue.ts`](apps/api/src/modules/policy-management/ingestion.queue.ts) driving `UPLOADED -> PARSING -> INDEXED` / `FAILED` transitions (`parseDocument` -> clause persistence -> `embedTexts(..., mode: 'passage')` -> 384-dim `pgvector` `clause.embedding` insert -> status & error tracking) in [`apps/api/src/modules/policy-management/service.ts`](apps/api/src/modules/policy-management/service.ts) and [`apps/api/src/modules/policy-management/repository.ts`](apps/api/src/modules/policy-management/repository.ts).
+  - Document status, document list, and clause listing endpoints (`GET /api/v1/policies/documents`, `GET /api/v1/policies/documents/versions/:versionId/status`, `GET /api/v1/policies/documents/versions/:versionId/clauses`) wired in [`apps/api/src/app.ts`](apps/api/src/app.ts) and [`apps/api/src/server.ts`](apps/api/src/server.ts).
+  - Added Supertest + mocked AI client test suite in [`apps/api/tests/unit/policy-management.test.ts`](apps/api/tests/unit/policy-management.test.ts).
+
+### Changed
+- Aligned `ai-governance` [`apps/api/src/modules/ai-governance/ai-service.client.ts`](apps/api/src/modules/ai-governance/ai-service.client.ts) and [`apps/api/src/modules/ai-governance/facade.ts`](apps/api/src/modules/ai-governance/facade.ts) with [`services/ai/README.md`](services/ai/README.md) (`/parse` multipart upload + `page_count`/`order`, `/embed` `input_type`/`dimension`/`count`, `/retrieve` candidate RRF/rerank payload & `in_scope`/`best_score`/`threshold`) and updated [`apps/api/tests/unit/ai-governance.test.ts`](apps/api/tests/unit/ai-governance.test.ts).
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) (`FR-1.1`, `FR-1.8` marked `Tested`; `UC-05` marked `In progress`; cleaned duplicate merge lines).
+
 ## [0.1.12-ai-governance] - 2026-12-06
 ### Added
 - Implemented `ai-governance` core privacy, budget, and internal AI service gateway (`FR-4.2`, `FR-4.9`, `ADR-002`):

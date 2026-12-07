@@ -26,6 +26,7 @@ export const DomainEventTypes = {
   POLICY_DOCUMENT_UPLOADED: 'policy.document_uploaded',
   POLICY_DOCUMENT_INDEXED: 'policy.document_indexed',
   POLICY_DOCUMENT_FAILED: 'policy.document_failed',
+  RULE_CREATED: 'rule.created',
   RULE_ACTIVATED: 'rule.activated',
   RULE_ROLLED_BACK: 'rule.rolled_back',
   COACHING_CHECK_COMPLETED: 'coaching.check_completed',
@@ -102,6 +103,13 @@ export interface DomainEventPayloadMap {
     documentVersionId: string;
     status: Extract<DocumentStatus, 'QUARANTINED' | 'FAILED'>;
     reason: string;
+  };
+  [DomainEventTypes.RULE_CREATED]: {
+    ruleId: string;
+    ruleVersionId: string;
+    policyPackId: string;
+    versionNumber: number;
+    taskType: string;
   };
   [DomainEventTypes.RULE_ACTIVATED]: {
     ruleId: string;
@@ -256,6 +264,8 @@ export function mapDomainEventToLedgerEventType(event: DomainEvent): LedgerEvent
       return event.payload.status === DocumentStatus.QUARANTINED
         ? LedgerEventType.POLICY_QUARANTINED
         : LedgerEventType.POLICY_FAILED;
+    case DomainEventTypes.RULE_CREATED:
+      return LedgerEventType.RULE_CREATED;
     case DomainEventTypes.RULE_ACTIVATED:
       return LedgerEventType.RULE_ACTIVATED;
     case DomainEventTypes.RULE_ROLLED_BACK:

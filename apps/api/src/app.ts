@@ -2,7 +2,11 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express, type Request, type Response } from 'express';
 import helmet from 'helmet';
+import type { AnalyticsRiskModule } from './modules/analytics-risk/index.js';
+import type { CoachingModule } from './modules/coaching/index.js';
 import type { OversightAuditModule } from './modules/oversight-audit/index.js';
+import type { PolicyManagementModule } from './modules/policy-management/index.js';
+import type { RuleEngineModule } from './modules/rule-engine/index.js';
 import type { TenancyIdentityModule } from './modules/tenancy-identity/index.js';
 import { DomainEventBus } from './shared/events/bus.js';
 import { errorHandler, notFoundHandler, requestIdMiddleware } from './shared/middleware/index.js';
@@ -20,7 +24,13 @@ export interface CreateAppOptions {
     | 'requireTenant'
     | 'meController'
   >;
-  oversightAudit?: Pick<OversightAuditModule, 'auditRouter'>;
+  oversightAudit?: Pick<OversightAuditModule, 'auditRouter'> & {
+    oversightRouter?: OversightAuditModule['oversightRouter'];
+  };
+  policyManagement?: Pick<PolicyManagementModule, 'policyRouter'>;
+  ruleEngine?: Pick<RuleEngineModule, 'ruleRouter'>;
+  coaching?: Pick<CoachingModule, 'checksRouter' | 'coachingRouter'>;
+  analyticsRisk?: Pick<AnalyticsRiskModule, 'analyticsRouter'>;
 }
 
 /**
@@ -97,6 +107,26 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   if (options.oversightAudit) {
     app.use('/api/v1/audit', options.oversightAudit.auditRouter);
+    if (options.oversightAudit.oversightRouter) {
+      app.use('/api/v1/oversight', options.oversightAudit.oversightRouter);
+    }
+  }
+
+  if (options.policyManagement) {
+    app.use('/api/v1/policies', options.policyManagement.policyRouter);
+  }
+
+  if (options.ruleEngine) {
+    app.use('/api/v1/rules', options.ruleEngine.ruleRouter);
+  }
+
+  if (options.coaching) {
+    app.use('/api/v1/checks', options.coaching.checksRouter);
+    app.use('/api/v1/coaching', options.coaching.coachingRouter);
+  }
+
+  if (options.analyticsRisk) {
+    app.use('/api/v1/analytics', options.analyticsRisk.analyticsRouter);
   }
 
   app.use(notFoundHandler);
