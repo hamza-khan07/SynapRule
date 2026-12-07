@@ -1,7 +1,13 @@
 import { Redis } from 'ioredis';
 import { createApp } from './app.js';
 import { getEnv } from './config/env.js';
+import { createAIGovernanceModule } from './modules/ai-governance/index.js';
 import { createOversightAuditModule } from './modules/oversight-audit/index.js';
+import {
+  BullMqPolicyIngestionQueue,
+  MinioS3Storage,
+  createPolicyManagementModule,
+} from './modules/policy-management/index.js';
 import {
   createTenancyIdentityModule,
   RedisSessionStore,
@@ -14,6 +20,11 @@ async function main(): Promise<void> {
   const prisma = createPrismaClient({ databaseUrl: env.DATABASE_URL });
   const redis = new Redis(env.REDIS_URL, { lazyConnect: true });
   await redis.connect();
+
+  const bullmqConnection = {
+    url: env.REDIS_URL,
+    maxRetriesPerRequest: null,
+  };
 
   const eventBus = new DomainEventBus();
   const sessionStore = new RedisSessionStore(redis);
@@ -32,11 +43,36 @@ async function main(): Promise<void> {
     auth: tenancyIdentity,
   });
 
+  const aiGovernance = createAIGovernanceModule({
+    prisma,
+    aiServiceBaseUrl: env.AI_SERVICE_URL,
+  });
+
+  const storage = new MinioS3Storage({
+    endpoint: env.MINIO_ENDPOINT,
+    accessKey: env.MINIO_ROOT_USER,
+    secretKey: env.MINIO_ROOT_PASSWORD,
+    bucket: env.MINIO_BUCKET,
+  });
+
+  const ingestionQueue = new BullMqPolicyIngestionQueue(bullmqConnection);
+  const policyManagement = createPolicyManagementModule({
+    prisma,
+    storage,
+    ingestionQueue,
+    redisConnection: bullmqConnection,
+    aiGovernance: aiGovernance.facade,
+    eventBus,
+    auth: tenancyIdentity,
+  });
+  const ingestionWorker = policyManagement.startWorker();
+
   const app = createApp({
     webOrigin: env.WEB_ORIGIN,
     eventBus,
     tenancyIdentity,
     oversightAudit,
+    policyManagement,
     checkDatabase: async () => {
       await prisma.$queryRaw`SELECT 1`;
       return true;
@@ -50,6 +86,8 @@ async function main(): Promise<void> {
   const shutdown = async (signal: string) => {
     console.log(`[api] Received ${signal}, shutting down gracefully...`);
     server.close(async () => {
+      await ingestionWorker.close().catch(() => undefined);
+      await ingestionQueue.close().catch(() => undefined);
       await redis.quit().catch(() => undefined);
       await prisma.$disconnect();
       process.exit(0);

@@ -6,6 +6,9 @@ import {
   type EmbedResponse,
   type ParseResponse,
   type ParsedClause,
+  type RetrieveCandidateInput,
+  type RetrieveResponse,
+  type RetrievedClause,
 } from './ai-service.client.js';
 import {
   CostGovernor,
@@ -57,6 +60,9 @@ export {
   type PiiMaskTextResult,
   type PiiTokenMap,
   type RecordAiUsageInput,
+  type RetrieveCandidateInput,
+  type RetrieveResponse,
+  type RetrievedClause,
   type TenantBudgetLimits,
   type TenantSpendSummary,
 };

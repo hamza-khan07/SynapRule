@@ -23,14 +23,7 @@
 - **AI Docker Image & Live Model Test (`services/ai`, Hamza)**: Tested. CPU-only PyTorch image (2.26 GB) with `.dockerignore`. Retrieval env vars are wired in `docker-compose.yml` and `.env.example`. `/health` reports `rerank_model` and `retrieve_score_threshold`. Live `/health`, `/parse`, `/embed` and `/retrieve` were verified with real Hugging Face weights in Python 3.11; RAM is ~2.8 GiB.
 - **Retrieval Benchmark (`services/ai/eval/run_retrieval_eval.py`, Hamza)**: Tested ([`EVALUATION.md`](EVALUATION.md)). 180 golden queries plus 72 out-of-scope (FR-5.7) queries. Re-run with `RERANK_MAX_CANDIDATES=5` (2026-12-07): Recall@5 EN 1.000, UR 0.978, Roman-Urdu 0.992, so `PR-07` still passes. `RETRIEVE_SCORE_THRESHOLD` tuned from `0.50` to `0.0005`, giving 100% accept and 100% reject. `/retrieve` is now p50 3.15 s / p95 4.0 s (was ~11 s). Re-ranker then switched to `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` (ADR-007 update 3): same Recall@5, threshold `0.05` (97% valid accepted, 100% off-topic rejected), `/retrieve` p95 0.42 s, so `PR-06` is now within budget for the retrieval step.
 - **AI Pipeline E2E Test & API Contract (`services/ai`, Hamza)**: Tested. `tests/test_pipeline_e2e.py` runs parse → embed → retrieve with fake models. New parse edge cases cover DOCX tables, whitespace, two-column PDFs and page footers. [`services/ai/README.md`](../services/ai/README.md) gives Zain the exact `/parse`, `/embed`, `/retrieve` and `/health` payloads, status codes, `http://ai:8000`, and the candidate SQL using OR semantics.
-- **Shared Package (`packages/shared`)**: Tested (implemented SRDS enums, Zod DTO schemas, typed `DomainEvent` contracts + ledger mapping, and thin `json-logic-js` wrapper with 17 Vitest unit tests passing).
-- **Database Schema, RLS & SQL Migration (`apps/api/prisma`, `infra/sql`)**: Tested (implemented all 21 demo entities in `schema.prisma`, `infra/sql` `pgvector` + `migrator`/`app_user` init, and `20261206000000_init_phase0_schema` migration with 19 `FORCE ROW LEVEL SECURITY` policies, generated `tsvector('simple')` + GIN/HNSW indexes, append-only `ledger_entry` trigger, and `auth_lookup_user`; verified via `prisma validate`, `prisma generate`, `prisma migrate deploy`, rolled-back `psql` checks, and Vitest RLS integration test; `docker compose` verification pending local Docker installation).
-- **Core API Foundation (`apps/api`)**: Tested (implemented Zod env validation, `AppError` hierarchy + sanitized error middleware with `X-Request-Id`, `GET /api/v1/health`, `DomainEventBus`, and `createTenantPrismaClient` / `withTenantTransaction` setting `app.current_tenant` in a transaction; verified with 9 unit tests and 3 PostgreSQL RLS integration tests).
-- **Database Seed (`apps/api/prisma/seed.ts`)**: Tested (idempotent seed for global roles, `'platform'` system tenant + Super Admin, Demo Bank users, and Demo Law Firm users using `SEED_*` env vars and bcrypt cost `12`; verified by running `pnpm db:seed` twice against Neon PostgreSQL).
-- **Tenancy-Identity RBAC & Tenant Guards (`apps/api/src/modules/tenancy-identity`)**: Tested (implemented `requireRole`, `requireTenant` cross-tenant/platform checks, and `ROLE_ALLOWED_MENUS` on `/api/v1/auth/*`, `/api/v1/me`, `/api/v1/tenants*`, and `/api/v1/users`; verified allowed vs forbidden across all 7 roles).
-- **Tamper-Evident Audit Ledger (`apps/api/src/modules/oversight-audit`)**: Tested (implemented SRDS `Algorithm 3` `SERIALIZABLE` append with `pg_advisory_xact_lock`, SHA-256 hash chain, PII/secret payload redaction, Merkle `ledger_checkpoint` every 1,000 entries, `DomainEventBus` subscriber, and `GET /api/v1/audit/ledger/verify`; verified via unit tests and PostgreSQL tamper + `app_user` `UPDATE`/`DELETE` failure integration tests).
-- **Super Admin Tenant Provisioning & Status (`apps/api/src/modules/tenancy-identity`)**: Tested (implemented `POST /api/v1/tenants`, `POST /api/v1/tenants/:tenantId/suspend`, `POST /api/v1/tenants/:tenantId/reactivate`, and `PATCH /api/v1/tenants/:tenantId/status` with `TENANT_CREATED`/`TENANT_SUSPENDED`/`TENANT_REACTIVATED` ledger events and suspended-tenant login/session blocking).
-- **AI Governance Shield, CostGovernor & Service Client (`apps/api/src/modules/ai-governance`)**: Tested (implemented `PIIShield` reversible tokenization, `CostGovernor` daily/monthly ceilings + `ai_usage_log` writer, internal `AiServiceClient` for `/embed`, `/parse`, `/retrieve`, and `AIGovernanceFacade` enforcing masking + budget + usage logging).
+- **Policy Management & Async Ingestion (`apps/api/src/modules/policy-management`)**: Tested (implemented Policy Pack CRUD, PDF/DOCX upload `<= 50 MB` to MinIO S3, BullMQ `policy-ingestion` async pipeline parsing via `AIGovernanceFacade`, formatting clauses, generating `passage` 384-dim vectors, storing `clause.embedding::vector(384)`, tracking `UPLOADED`/`PARSING`/`INDEXED`/`FAILED` statuses + errors, and aligning `ai-governance` `AiServiceClient` with `services/ai` contracts; verified with Supertest + mocked AI client tests).
 
 ---
 
@@ -42,12 +35,12 @@
 | FR-C.2 | Common | Lock account for 15 min after 5 consecutive failed logins | Zain | Tested |
 | FR-C.3 | Common | Role & tenant RBAC authorization + role-filtered menus | Zain | In progress |
 | FR-C.7 | Common | Record security/compliance actions in tamper-evident ledger | Zain | Tested |
-| FR-1.1 | M1 | Upload PDF/DOCX policy docs (<= 50 MB) into Policy Pack | Zain / Hamza | In progress |
+| FR-1.1 | M1 | Upload PDF/DOCX policy docs (<= 50 MB) into Policy Pack | Zain / Hamza | Tested |
 | FR-1.2 | M1 | Structure-aware clause parsing preserving section numbers/headings | Hamza | Tested |
 | FR-1.3 | M1 | Index clauses with generated `tsvector` (`'simple'`) + 384-dim `multilingual-e5-small` embeddings (`pgvector`) | Hamza | In progress |
 | FR-1.4 | M1 | Hybrid search (`tsvector` + `pgvector` cosine) + cross-encoder re-ranking returning top-k clauses | Hamza | In progress |
 | FR-1.5 | M1 | Urdu / Roman-Urdu queries retrieving English clauses | Hamza | In progress |
-| FR-1.8 | M1 | Display document processing status & errors | Zain | Not started |
+| FR-1.8 | M1 | Display document processing status & errors | Zain | Tested |
 | FR-3.1 | M3 | Platform Super Admin create/suspend/reactivate tenants | Zain | Tested |
 | FR-3.2 | M3 | PostgreSQL RLS (`FORCE ROW LEVEL SECURITY`) on all tenant tables | Zain | Tested |
 | FR-3.5 | M3 | Visual condition-action rule builder (`json-logic-js`) | Zain | Not started |
@@ -62,9 +55,6 @@
 | FR-5.1 | M5 | Submit task forms through web UI for in-line coaching feedback | Zain | Not started |
 | FR-5.4 | M5 | Multilingual input/response (partial: EN / UR / Roman-Urdu) | Zain / Hamza | Not started |
 | FR-5.6 | M5 | "Ask the Policy" copilot grounded in tenant Policy Pack with citations | Zain / Hamza | Not started |
-| FR-5.7 | M5 | Politely decline out-of-scope policy questions | Zain / Hamza | Not started |
-| FR-7.1 | M7 | Append-only per-tenant ledger (`(tenant_id, seq)`, `pg_advisory_xact_lock`, redacted payload, `Algorithm 3`) | Zain | Tested |
-| FR-7.2 | M7 | Ledger hash chain & `ledger_checkpoint` (`up_to_seq` every 1,000) verifier (`GET /api/v1/audit/ledger/verify`) | Zain | Tested |
 | FR-5.7 | M5 | Politely decline out-of-scope policy questions | Zain / Hamza | In progress |
 | FR-7.1 | M7 | Append-only per-tenant ledger (`(tenant_id, seq)`, `pg_advisory_xact_lock`, redacted payload, `Algorithm 3`) | Zain | Tested |
 | FR-7.2 | M7 | Ledger hash chain & `ledger_checkpoint` (`up_to_seq` every 1,000) verifier (`GET /api/v1/audit/ledger/verify`) | Zain | Tested |
@@ -82,7 +72,7 @@
 | UC-01 | Log In (email/password, lockout, 30m session) | Full (no SSO) | Zain | In progress |
 | UC-02 | Provision Tenant | Partial (no sector clone/email) | Zain | In progress |
 | UC-03 | Configure AI Governance & Budgets | Full | Zain | Not started |
-| UC-05 | Upload & Ingest Policy Pack | Partial (no injection scan/KG) | Hamza / Zain | Not started |
+| UC-05 | Upload & Ingest Policy Pack | Partial (no injection scan/KG) | Hamza / Zain | In progress |
 | UC-07 | Author Compliance Rule | Full | Zain | Not started |
 | UC-08 | Simulate & Activate Rule | Partial (activation/rollback only) | Zain | Not started |
 | UC-09 | Submit Task for Coaching Check | Partial (online + rules/AI/ledger) | Zain / Hamza | Not started |

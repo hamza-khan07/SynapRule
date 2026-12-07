@@ -1,14 +1,11 @@
-import {
-  ModelTier,
-  type AiUsageLogDto,
-  type DocumentFormat,
-  type PolicySearchResultDto,
-} from '@synaprule/shared';
+import { ModelTier, type AiUsageLogDto, type DocumentFormat } from '@synaprule/shared';
 import type {
   AiServiceClient,
   EmbedMode,
   EmbedResponse,
   ParseResponse,
+  RetrieveCandidateInput,
+  RetrieveResponse,
 } from './ai-service.client.js';
 import type { BudgetCheckResult, CostGovernor, RecordAiUsageInput } from './cost-governor.js';
 import type {
@@ -34,21 +31,21 @@ export interface GovernedEmbedInput {
 
 export interface GovernedParseInput {
   tenantId: string;
-  documentVersionId: string;
-  objectKey: string;
+  fileName: string;
   format: DocumentFormat;
+  buffer: Buffer;
 }
 
 export interface GovernedRetrieveInput {
   tenantId: string;
   query: string;
-  policyPackId?: string;
+  candidates: RetrieveCandidateInput[];
   topK?: number;
+  scoreThreshold?: number | null;
   knownNames?: readonly string[];
 }
 
-export interface GovernedRetrieveResult {
-  results: PolicySearchResultDto[];
+export interface GovernedRetrieveResult extends RetrieveResponse {
   maskedQuery: string;
 }
 
@@ -121,7 +118,7 @@ export class AIGovernanceFacade {
   }
 
   /**
-   * Checks budget ceiling, calls `services/ai` `/parse`, and logs usage.
+   * Checks budget ceiling, calls `services/ai` `/parse` with multipart file upload, and logs usage.
    */
   public async parseDocument(input: GovernedParseInput): Promise<ParseResponse> {
     await this.deps.costGovernor.assertBudget(input.tenantId, 0);
@@ -159,8 +156,9 @@ export class AIGovernanceFacade {
     const response = await this.deps.aiServiceClient.retrieve({
       tenantId: input.tenantId,
       query: maskedText,
-      policyPackId: input.policyPackId,
+      candidates: input.candidates,
       topK: input.topK,
+      scoreThreshold: input.scoreThreshold,
     });
     const latencyMs = Math.max(0, Date.now() - startedAt);
 
@@ -168,7 +166,7 @@ export class AIGovernanceFacade {
       tenantId: input.tenantId,
       modelTier: ModelTier.LOCAL,
       provider: null,
-      modelName: 'intfloat/multilingual-e5-small',
+      modelName: response.model,
       promptTokens: 0,
       completionTokens: 0,
       costUsd: 0,
@@ -176,6 +174,7 @@ export class AIGovernanceFacade {
     });
 
     return {
+      ...response,
       results: this.deps.piiShield.unmaskObject(response.results, tokenMap),
       maskedQuery: maskedText,
     };

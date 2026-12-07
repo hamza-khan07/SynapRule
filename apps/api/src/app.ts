@@ -3,6 +3,7 @@ import cors from 'cors';
 import express, { type Express, type Request, type Response } from 'express';
 import helmet from 'helmet';
 import type { OversightAuditModule } from './modules/oversight-audit/index.js';
+import type { PolicyManagementModule } from './modules/policy-management/index.js';
 import type { TenancyIdentityModule } from './modules/tenancy-identity/index.js';
 import { DomainEventBus } from './shared/events/bus.js';
 import { errorHandler, notFoundHandler, requestIdMiddleware } from './shared/middleware/index.js';
@@ -21,6 +22,7 @@ export interface CreateAppOptions {
     | 'meController'
   >;
   oversightAudit?: Pick<OversightAuditModule, 'auditRouter'>;
+  policyManagement?: Pick<PolicyManagementModule, 'policyRouter'>;
 }
 
 /**
@@ -97,6 +99,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   if (options.oversightAudit) {
     app.use('/api/v1/audit', options.oversightAudit.auditRouter);
+  }
+
+  if (options.policyManagement) {
+    app.use('/api/v1/policies', options.policyManagement.policyRouter);
   }
 
   app.use(notFoundHandler);

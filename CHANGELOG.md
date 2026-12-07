@@ -2,6 +2,19 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.13-policy-management] - 2026-12-07
+### Added
+- Implemented `policy-management` module (`FR-1.1`, `FR-1.8`, `UC-05`, `ADR-002`):
+  - Policy Pack CRUD (`GET/POST /api/v1/policies/packs`, `GET/PATCH/DELETE /api/v1/policies/packs/:packId`) with RBAC (`TENANT_ADMIN`/`COMPLIANCE_OFFICER` write, tenant roles read) and domain/ledger event emission (`POLICY_PACK_CREATED`).
+  - PDF/DOCX document upload (`<= 50 MB`, magic-byte validation, SHA-256 checksum, `multipart/form-data`) stored in MinIO S3 via [`apps/api/src/modules/policy-management/storage.ts`](apps/api/src/modules/policy-management/storage.ts).
+  - BullMQ async ingestion queue & worker (`policy-ingestion`) in [`apps/api/src/modules/policy-management/ingestion.queue.ts`](apps/api/src/modules/policy-management/ingestion.queue.ts) driving `UPLOADED -> PARSING -> INDEXED` / `FAILED` transitions (`parseDocument` -> clause persistence -> `embedTexts(..., mode: 'passage')` -> 384-dim `pgvector` `clause.embedding` insert -> status & error tracking) in [`apps/api/src/modules/policy-management/service.ts`](apps/api/src/modules/policy-management/service.ts) and [`apps/api/src/modules/policy-management/repository.ts`](apps/api/src/modules/policy-management/repository.ts).
+  - Document status, document list, and clause listing endpoints (`GET /api/v1/policies/documents`, `GET /api/v1/policies/documents/versions/:versionId/status`, `GET /api/v1/policies/documents/versions/:versionId/clauses`) wired in [`apps/api/src/app.ts`](apps/api/src/app.ts) and [`apps/api/src/server.ts`](apps/api/src/server.ts).
+  - Added Supertest + mocked AI client test suite in [`apps/api/tests/unit/policy-management.test.ts`](apps/api/tests/unit/policy-management.test.ts).
+
+### Changed
+- Aligned `ai-governance` [`apps/api/src/modules/ai-governance/ai-service.client.ts`](apps/api/src/modules/ai-governance/ai-service.client.ts) and [`apps/api/src/modules/ai-governance/facade.ts`](apps/api/src/modules/ai-governance/facade.ts) with [`services/ai/README.md`](services/ai/README.md) (`/parse` multipart upload + `page_count`/`order`, `/embed` `input_type`/`dimension`/`count`, `/retrieve` candidate RRF/rerank payload & `in_scope`/`best_score`/`threshold`) and updated [`apps/api/tests/unit/ai-governance.test.ts`](apps/api/tests/unit/ai-governance.test.ts).
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) (`FR-1.1`, `FR-1.8` marked `Tested`; `UC-05` marked `In progress`; cleaned duplicate merge lines).
+
 ## [0.1.12-ai-governance] - 2026-12-06
 ### Added
 - Implemented `ai-governance` core privacy, budget, and internal AI service gateway (`FR-4.2`, `FR-4.9`, `ADR-002`):
