@@ -2,6 +2,10 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.21-web-dashboard-placeholders] - 2026-12-07
+### Fixed
+- Added shared [`ModulePlaceholder`](apps/web/src/components/shell/module-placeholder.tsx) component and exported React default page components across all 11 dashboard placeholder routes (`admin/policies`, `admin/rules`, `admin/users`, `admin/governance`, `agent`, `analytics`, `audit`, `coaching/ask`, `coaching/submit`, `reviewer`, `super-admin/tenants`) so Next.js renders every role-filtered landing page cleanly after login.
+
 ## [0.1.20-docker-runtime-fixes] - 2026-12-07
 ### Fixed
 - Fixed full-stack Docker Compose startup and Next.js 14 runtime compatibility:
