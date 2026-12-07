@@ -2,6 +2,15 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.19-web-shell-login] - 2026-12-07
+### Added
+- Set up `apps/web` foundation, authentication UX, and role-filtered dashboard shell (`FR-C.1`–`FR-C.3`, `UC-01`):
+  - Configured shadcn/ui (`components.json`), CSS design tokens (`globals.css`), `tailwind.config.ts`, `cn` utility (`src/lib/utils.ts`), and accessible UI primitives in [`apps/web/src/components/ui/`](apps/web/src/components/ui/button.tsx) (`button`, `card`, `input`, `label`, `badge`, `alert`).
+  - Implemented cookie-auth HTTP client (`credentials: 'include'`, `NEXT_PUBLIC_API_URL`, `ApiClientError`) in [`apps/web/src/lib/api-client.ts`](apps/web/src/lib/api-client.ts) and role-filtered navigation registry in [`apps/web/src/lib/navigation.ts`](apps/web/src/lib/navigation.ts).
+  - Implemented root layout/redirect ([`layout.tsx`](apps/web/src/app/layout.tsx), [`page.tsx`](apps/web/src/app/page.tsx)), accessible [`/login`](apps/web/src/app/login/page.tsx) with password visibility toggle and `423 ACCOUNT_LOCKED` 15-minute lockout alerts, and [`DashboardShell`](apps/web/src/components/shell/dashboard-shell.tsx) / [`(dashboard)/layout.tsx`](apps/web/src/app/(dashboard)/layout.tsx) with role-filtered sidebar navigation and sign-out.
+  - Added Vitest tests for cookie API client & role navigation in [`apps/web/tests/shell-auth.test.ts`](apps/web/tests/shell-auth.test.ts).
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) (`FR-C.3` and `UC-01` marked `Tested`).
+
 ## [0.1.18-analytics-risk] - 2026-12-07
 ### Added
 - Implemented `analytics-risk` KPIs (`FR-9.1`, `UC-17`, `ADR-002`):

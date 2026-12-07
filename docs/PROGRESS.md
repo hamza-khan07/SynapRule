@@ -29,6 +29,7 @@
 - **Coaching Checks & Ask the Policy (`apps/api/src/modules/coaching`)**: Tested (implemented `POST /api/v1/checks` and `GET /api/v1/checks/:checkId` following SRDS `Algorithm 1` with `RULES` fast-path + hybrid retrieval + `AIGovernanceFacade` pipeline + idempotency + `COACHING_CHECK_COMPLETED` ledger event, `POST /api/v1/coaching/ask` with `tsvector`/`pgvector` hybrid search, `/retrieve` `inScope` out-of-scope polite decline, hydrated citations, and `en`/`ur`/`roman_urdu` responses; verified via Supertest unit tests).
 - **Oversight Override, Escalation & Signed Verdict (`apps/api/src/modules/oversight-audit`)**: Tested (implemented `POST /api/v1/oversight/overrides` & `/flags/:flagId/override` enforcing written justification & non-overridable blocking, SLA-timed escalation queue routing for `HIGH`/`CRITICAL` overrides and low-confidence abstentions (`GET /api/v1/oversight/cases*`), reviewer-only signed verdicts `APPROVE`/`REJECT`/`RETURN` (`POST /api/v1/oversight/cases/:caseId/verdict`) with SHA-256 signature digests, and ledger events `OVERRIDE`/`ESCALATION_CREATED`/`VERDICT`; verified via Supertest unit tests).
 - **Analytics & Risk KPIs (`apps/api/src/modules/analytics-risk`)**: Tested (implemented `GET /api/v1/analytics/kpis` with tenant-scoped RLS queries computing `adherencePercentage`, `violationsByClause`, `overrideRatio`, `costPerResolutionUsd`, `from`/`to` & `teamId` filtering, and RBAC checks; verified via Supertest unit tests).
+- **Web App Shell & Login (`apps/web`)**: Tested (configured shadcn/ui Tailwind tokens & primitives in `src/components/ui/*`, cookie-auth `apiClient` using `NEXT_PUBLIC_API_URL`, accessible `/login` page with `423 ACCOUNT_LOCKED` alerts, and `(dashboard)/layout.tsx` / `DashboardShell` with role-filtered navigation across all 7 roles; verified via Vitest, TypeScript, and ESLint).
 
 ---
 
@@ -38,7 +39,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | FR-C.1 | Common | Email & password login (bcrypt cost >= 12) | Zain | Tested |
 | FR-C.2 | Common | Lock account for 15 min after 5 consecutive failed logins | Zain | Tested |
-| FR-C.3 | Common | Role & tenant RBAC authorization + role-filtered menus | Zain | In progress |
+| FR-C.3 | Common | Role & tenant RBAC authorization + role-filtered menus | Zain | Tested |
 | FR-C.7 | Common | Record security/compliance actions in tamper-evident ledger | Zain | Tested |
 | FR-1.1 | M1 | Upload PDF/DOCX policy docs (<= 50 MB) into Policy Pack | Zain / Hamza | Tested |
 | FR-1.2 | M1 | Structure-aware clause parsing preserving section numbers/headings | Hamza | Tested |
@@ -74,7 +75,7 @@
 
 | UC ID | Use Case | Scope | Owner | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| UC-01 | Log In (email/password, lockout, 30m session) | Full (no SSO) | Zain | In progress |
+| UC-01 | Log In (email/password, lockout, 30m session) | Full (no SSO) | Zain | Tested |
 | UC-02 | Provision Tenant | Partial (no sector clone/email) | Zain | In progress |
 | UC-03 | Configure AI Governance & Budgets | Full | Zain | Not started |
 | UC-05 | Upload & Ingest Policy Pack | Partial (no injection scan/KG) | Hamza / Zain | In progress |
