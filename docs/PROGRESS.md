@@ -25,6 +25,7 @@
 - **AI Pipeline E2E Test & API Contract (`services/ai`, Hamza)**: Tested. `tests/test_pipeline_e2e.py` runs parse → embed → retrieve with fake models. New parse edge cases cover DOCX tables, whitespace, two-column PDFs and page footers. [`services/ai/README.md`](../services/ai/README.md) gives Zain the exact `/parse`, `/embed`, `/retrieve` and `/health` payloads, status codes, `http://ai:8000`, and the candidate SQL using OR semantics.
 - **Policy Management & Async Ingestion (`apps/api/src/modules/policy-management`)**: Tested (implemented Policy Pack CRUD, PDF/DOCX upload `<= 50 MB` to MinIO S3, BullMQ `policy-ingestion` async pipeline parsing via `AIGovernanceFacade`, formatting clauses, generating `passage` 384-dim vectors, storing `clause.embedding::vector(384)`, tracking `UPLOADED`/`PARSING`/`INDEXED`/`FAILED` statuses + errors, and aligning `ai-governance` `AiServiceClient` with `services/ai` contracts; verified with Supertest + mocked AI client tests).
 - **AI Governance Full Pipeline (`apps/api/src/modules/ai-governance`)**: Tested (implemented `CloudLLMAdapter`, `OllamaLLMAdapter`, `ModelRouter` with data-sovereign lock, budget fallback, provider fallback & `SMALL -> LARGE` escalation, `DeterministicValidator` where rules always win, `ConfidenceScorer` per SRDS `Algorithm 2` with abstention below tenant `confidenceThreshold`, full 7-step `AIGovernanceFacade.runGovernedCompletion`, and `server.ts` env wiring; verified via unit tests with fake LLM adapters).
+- **Rule Engine & NL-to-JSON-Logic Compiler (`apps/api/src/modules/rule-engine`)**: Tested (implemented rule CRUD with shared `@synaprule/shared` JSON-Logic validation, English/Urdu NL-to-JSON-Logic compilation via `AIGovernanceFacade` validated prior to human approval, immutable `RuleVersion` versioning, activation, one-click rollback, `RULE_CREATED`/`RULE_ACTIVATED`/`RULE_ROLLED_BACK` ledger events, and `/api/v1/rules/*` routes; verified with Supertest + mocked AI client tests).
 
 ---
 
@@ -44,9 +45,9 @@
 | FR-1.8 | M1 | Display document processing status & errors | Zain | Tested |
 | FR-3.1 | M3 | Platform Super Admin create/suspend/reactivate tenants | Zain | Tested |
 | FR-3.2 | M3 | PostgreSQL RLS (`FORCE ROW LEVEL SECURITY`) on all tenant tables | Zain | Tested |
-| FR-3.5 | M3 | Visual condition-action rule builder (`json-logic-js`) | Zain | Not started |
-| FR-3.6 | M3 | Compile English/Urdu rule into JSON-Logic + validate for human review | Zain | Not started |
-| FR-3.7 | M3 | Rule versioning + one-click rollback | Zain | Not started |
+| FR-3.5 | M3 | Visual condition-action rule builder (`json-logic-js`) | Zain | In progress |
+| FR-3.6 | M3 | Compile English/Urdu rule into JSON-Logic + validate for human review | Zain | Tested |
+| FR-3.7 | M3 | Rule versioning + one-click rollback | Zain | Tested |
 | FR-4.1 | M4 | Tiered model routing (rules -> cache -> small/local -> large LLM) | Zain | In progress |
 | FR-4.2 | M4 | Daily/monthly tenant cost ceilings + `ai_usage_log` tracking | Zain | Tested |
 | FR-4.5 | M4 | Deterministic validation cross-checking AI suggestions | Zain | Tested |
@@ -74,8 +75,8 @@
 | UC-02 | Provision Tenant | Partial (no sector clone/email) | Zain | In progress |
 | UC-03 | Configure AI Governance & Budgets | Full | Zain | Not started |
 | UC-05 | Upload & Ingest Policy Pack | Partial (no injection scan/KG) | Hamza / Zain | In progress |
-| UC-07 | Author Compliance Rule | Full | Zain | Not started |
-| UC-08 | Simulate & Activate Rule | Partial (activation/rollback only) | Zain | Not started |
+| UC-07 | Author Compliance Rule | Full | Zain | In progress |
+| UC-08 | Simulate & Activate Rule | Partial (activation/rollback only) | Zain | In progress |
 | UC-09 | Submit Task for Coaching Check | Partial (online + rules/AI/ledger) | Zain / Hamza | Not started |
 | UC-11 | Override Flag / Escalate | Partial (in-app notifications) | Zain | Not started |
 | UC-12 | Ask the Policy | Partial (text, no voice/cache) | Hamza / Zain | Not started |

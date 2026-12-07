@@ -2,6 +2,16 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.15-rule-engine] - 2026-12-07
+### Added
+- Implemented `rule-engine` module (`FR-3.5`–`FR-3.7`, `UC-07`, `UC-08`, `ADR-002`):
+  - Rule CRUD (`GET/POST /api/v1/rules`, `GET/PATCH/DELETE /api/v1/rules/:ruleId`, `GET/POST /api/v1/rules/:ruleId/versions`) backed by [`PrismaRuleEngineRepository`](apps/api/src/modules/rule-engine/repository.ts) inside `withTenantTransaction` (`FORCE RLS` on `rule`, `rule_version`, `rule_clause`).
+  - JSON-Logic expression validation + dry-run safety checks using shared `validateJsonLogic` / `evaluateRuleCondition` / `evaluateRulesBatch` from [`packages/shared`](packages/shared/src/rule-logic/index.ts), and pack/clause ownership verification via `PolicyLookupPort` on [`PolicyManagementService`](apps/api/src/modules/policy-management/service.ts).
+  - English and Urdu natural-language rule compilation (`POST /api/v1/rules/compile`) through [`AIGovernanceFacade`](apps/api/src/modules/ai-governance/facade.ts), returning validated `{ logic, referencedFields, suggestedSeverity, explanation, valid }` (or `422 INVALID_COMPILED_RULE`) strictly for human review prior to saving (`FR-3.6`, `SF-01`).
+  - Immutable rule versioning, activation (`POST /api/v1/rules/:ruleId/versions/:versionId/activate`), and one-click rollback (`POST /api/v1/rules/:ruleId/rollback`) emitting `RULE_CREATED`, `RULE_ACTIVATED`, and `RULE_ROLLED_BACK` ledger events via [`packages/shared/src/events/index.ts`](packages/shared/src/events/index.ts).
+  - Wired `/api/v1/rules` routes in [`apps/api/src/app.ts`](apps/api/src/app.ts) and [`apps/api/src/server.ts`](apps/api/src/server.ts), plus Supertest unit tests in [`apps/api/tests/unit/rule-engine.test.ts`](apps/api/tests/unit/rule-engine.test.ts).
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) (`FR-3.6`, `FR-3.7` marked `Tested`; `FR-3.5`, `UC-07`, `UC-08` marked `In progress`).
+
 ## [0.1.14-ai-governance-pipeline] - 2026-12-07
 ### Added
 - Completed the 7-step `AIGovernance` pipeline (`docs/ARCHITECTURE.md` §3, `FR-4.1`, `FR-4.3`–`FR-4.7`):

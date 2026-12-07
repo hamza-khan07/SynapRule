@@ -8,6 +8,7 @@ import {
   MinioS3Storage,
   createPolicyManagementModule,
 } from './modules/policy-management/index.js';
+import { createRuleEngineModule } from './modules/rule-engine/index.js';
 import {
   createTenancyIdentityModule,
   RedisSessionStore,
@@ -77,12 +78,21 @@ async function main(): Promise<void> {
   });
   const ingestionWorker = policyManagement.startWorker();
 
+  const ruleEngine = createRuleEngineModule({
+    prisma,
+    policyLookup: policyManagement.service,
+    aiGovernance: aiGovernance.facade,
+    eventBus,
+    auth: tenancyIdentity,
+  });
+
   const app = createApp({
     webOrigin: env.WEB_ORIGIN,
     eventBus,
     tenancyIdentity,
     oversightAudit,
     policyManagement,
+    ruleEngine,
     checkDatabase: async () => {
       await prisma.$queryRaw`SELECT 1`;
       return true;

@@ -83,6 +83,11 @@ export interface PolicyManagementRepository {
     clauses: ReadonlyArray<ClauseWithEmbeddingInput>,
   ): Promise<number>;
   listClausesByVersion(tenantId: string, documentVersionId: string): Promise<ClauseDto[]>;
+  listClausesByPack?(
+    tenantId: string,
+    policyPackId: string,
+    clauseIds?: readonly string[],
+  ): Promise<ClauseDto[]>;
 }
 
 function mapPolicyPack(row: {
@@ -447,6 +452,41 @@ export class PrismaPolicyManagementRepository implements PolicyManagementReposit
       async (tx) => {
         const rows = await tx.clause.findMany({
           where: { documentVersionId },
+          orderBy: { orderIndex: 'asc' },
+          select: {
+            id: true,
+            tenantId: true,
+            documentVersionId: true,
+            sectionNo: true,
+            heading: true,
+            body: true,
+            orderIndex: true,
+          },
+        });
+        return rows;
+      },
+      this.dbOptions,
+    );
+  }
+
+  public async listClausesByPack(
+    tenantId: string,
+    policyPackId: string,
+    clauseIds?: readonly string[],
+  ): Promise<ClauseDto[]> {
+    return withTenantTransaction(
+      this.prisma,
+      tenantId,
+      async (tx) => {
+        const rows = await tx.clause.findMany({
+          where: {
+            ...(clauseIds && clauseIds.length > 0 ? { id: { in: [...clauseIds] } } : {}),
+            documentVersion: {
+              document: {
+                policyPackId,
+              },
+            },
+          },
           orderBy: { orderIndex: 'asc' },
           select: {
             id: true,

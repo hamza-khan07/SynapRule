@@ -272,6 +272,34 @@ export class PolicyManagementService {
    * BullMQ ingestion job processor: `PARSING -> /parse -> /embed ("passage") -> save clauses -> INDEXED`
    * (or `FAILED` + sanitized error message on failure).
    */
+  public async assertPackExists(tenantId: string, policyPackId: string): Promise<void> {
+    await this.getPolicyPack(tenantId, policyPackId);
+  }
+
+  public async listClausesByPack(
+    tenantId: string,
+    policyPackId: string,
+    clauseIds?: readonly string[],
+  ): Promise<ClauseDto[]> {
+    await this.getPolicyPack(tenantId, policyPackId);
+    if (this.deps.repository.listClausesByPack) {
+      return this.deps.repository.listClausesByPack(tenantId, policyPackId, clauseIds);
+    }
+    const docs = await this.deps.repository.listDocumentsByPack(tenantId, policyPackId);
+    const clauses: ClauseDto[] = [];
+    for (const doc of docs) {
+      for (const ver of doc.versions) {
+        const verClauses = await this.deps.repository.listClausesByVersion(tenantId, ver.id);
+        clauses.push(...verClauses);
+      }
+    }
+    if (clauseIds && clauseIds.length > 0) {
+      const wanted = new Set(clauseIds);
+      return clauses.filter((c) => wanted.has(c.id));
+    }
+    return clauses;
+  }
+
   public async processIngestionJob(payload: PolicyIngestionJobPayload): Promise<void> {
     await this.deps.repository.updateDocumentVersionStatus(
       payload.tenantId,
