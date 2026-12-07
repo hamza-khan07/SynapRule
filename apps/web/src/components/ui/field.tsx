@@ -12,7 +12,8 @@ export interface FieldProps {
   hint?: React.ReactNode;
   error?: string | null;
   required?: boolean;
-  optional?: boolean;
+  /** true shows "Optional"; a string shows that text instead (for translated forms). */
+  optional?: boolean | string;
   className?: string;
   /** Render-prop gives the control the aria attributes it needs. */
   children: (props: {
@@ -32,7 +33,7 @@ export function Field({ id, label, hint, error, required, optional, className, c
     <div className={cn('flex flex-col gap-1.5', className)}>
       <Label htmlFor={id} className="flex items-baseline gap-1.5">
         {label}
-        {optional ? <span className="text-xs font-normal text-muted-foreground">Optional</span> : null}
+        {optional ? <span className="text-xs font-normal text-muted-foreground">{typeof optional === 'string' ? optional : 'Optional'}</span> : null}
       </Label>
       {children({
         id,

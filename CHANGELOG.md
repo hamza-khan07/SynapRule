@@ -2,6 +2,24 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.23-role-screens] - 2026-12-07
+### Added
+- Role screens in `apps/web` (`FR-5.1`, `FR-5.4`, `FR-5.6`, `FR-7.4`, `FR-7.7`, `FR-7.2`, `FR-9.1`; `UC-09`, `UC-11`, `UC-12`, `UC-14`, `UC-17`, `UC-18`). See [`docs/ADMIN_CONSOLE.md`](docs/ADMIN_CONSOLE.md).
+  - Agent home (`/agent`): start a check or ask a question, active rules to watch, and checks run in this browser.
+  - Submit Task Check (`/coaching/submit`): task form inferred from the active rules' JSON-Logic, flags shown under the field they apply to with severity, reason, confidence and expandable clause citations, and override with written justification.
+  - Ask the Policy (`/coaching/ask`): chat with cited answers, confidence and tier, follow-up suggestions, out-of-scope and abstained states.
+  - Language switcher (English / اردو / Roman Urdu) in the top bar. Agent screens are translated, Urdu renders right-to-left in Noto Naskh Arabic, and the choice is sent as `language` on checks and questions.
+  - Reviewer Queue (`/reviewer`): SLA countdowns, filters, case drawer, approve / reject / return with confirmation, and the signed verdict digest.
+  - Audit Ledger (`/audit`): on-demand verification of the whole ledger or an entry range, with tamper results and session history.
+  - Analytics & Risk (`/analytics`): adherence, checks, flagged share, override ratio, violations by clause, check outcomes and AI cost per check for 7 / 30 / 90 days or all time.
+  - Endpoint wrappers for checks, ask, overrides, cases, verdicts, ledger verification and KPIs.
+  - 7 Vitest tests in [`apps/web/tests/coaching.test.ts`](apps/web/tests/coaching.test.ts) for field inference, task templates, value coercion and translation.
+### Changed
+- `Field` accepts a string for `optional` so translated forms can label optional fields.
+### Known gaps
+- G-11 to G-17 in `docs/ADMIN_CONSOLE.md` (case details, own check history, ledger entries, saving the user language, teams, task templates, translated navigation).
+- Screens were browser-tested against a mock API. They were not run end-to-end against the seeded Docker stack.
+
 ## [0.1.22-admin-console] - 2026-12-07
 ### Added
 - Enterprise admin console in `apps/web` (`FR-1.1`, `FR-1.8`, `FR-3.1`, `FR-3.5`–`FR-3.7`, `UC-02`, `UC-03`, `UC-05`, `UC-07`). See [`docs/ADMIN_CONSOLE.md`](docs/ADMIN_CONSOLE.md).

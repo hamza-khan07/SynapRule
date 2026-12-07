@@ -7,7 +7,18 @@
  * `docs/ADMIN_CONSOLE.md`.
  */
 import type {
+  AnalyticsKpiQuery,
   AnalyticsKpiResponse,
+  AskPolicyRequest,
+  AskPolicyResponse,
+  CaseStatus,
+  CoachingCheckResponse,
+  EscalationCaseDto,
+  OverrideFlagResponse,
+  SubmitCoachingCheckRequest,
+  SubmitVerdictRequest,
+  VerdictDto,
+  VerifyLedgerResponse,
   ClauseDto,
   CompileNaturalLanguageRuleRequest,
   CompileNaturalLanguageRuleResponse,
@@ -188,7 +199,69 @@ export interface HealthResponse {
   timestamp: string;
 }
 
+function queryString(params: Record<string, string | number | undefined>): string {
+  const qs = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') qs.set(key, String(value));
+  }
+  const s = qs.toString();
+  return s ? `?${s}` : '';
+}
+
 export const analyticsApi = {
-  kpis: () => apiClient.get<AnalyticsKpiResponse>(`${V1}/analytics/kpis`),
+  kpis: (query: AnalyticsKpiQuery = {}) =>
+    apiClient.get<AnalyticsKpiResponse>(`${V1}/analytics/kpis${queryString({ ...query })}`),
   health: () => apiClient.get<HealthResponse>(`${V1}/health`),
+};
+
+/* ----------------------------------------------------------------------------
+ * Coaching — FR-5.1, FR-5.4, FR-5.6, FR-5.7, UC-09, UC-12
+ * ------------------------------------------------------------------------- */
+
+export const coachingApi = {
+  submitCheck: (body: SubmitCoachingCheckRequest) =>
+    apiClient.post<CoachingCheckResponse, SubmitCoachingCheckRequest>(`${V1}/checks`, body),
+  getCheck: (checkId: string) => apiClient.get<CoachingCheckResponse>(`${V1}/checks/${checkId}`),
+  ask: (body: AskPolicyRequest) =>
+    apiClient.post<AskPolicyResponse, AskPolicyRequest>(`${V1}/coaching/ask`, body),
+};
+
+/* ----------------------------------------------------------------------------
+ * Oversight — FR-7.4, FR-7.5, FR-7.7, UC-11, UC-14
+ * ------------------------------------------------------------------------- */
+
+export interface SignedVerdictResponse {
+  escalationCase: EscalationCaseDto;
+  verdict: VerdictDto;
+  signatureDigest: string;
+}
+
+export const oversightApi = {
+  overrideFlag: (flagId: string, justification: string) =>
+    apiClient.post<OverrideFlagResponse, { justification: string }>(
+      `${V1}/oversight/flags/${flagId}/override`,
+      { justification },
+    ),
+  listCases: (filters: { status?: CaseStatus; severity?: Severity } = {}) =>
+    apiClient
+      .get<{ cases: EscalationCaseDto[] }>(`${V1}/oversight/cases${queryString(filters)}`)
+      .then((r) => r.cases),
+  getCase: (caseId: string) =>
+    apiClient
+      .get<{ escalationCase: EscalationCaseDto }>(`${V1}/oversight/cases/${caseId}`)
+      .then((r) => r.escalationCase),
+  submitVerdict: (caseId: string, body: SubmitVerdictRequest) =>
+    apiClient.post<SignedVerdictResponse, SubmitVerdictRequest>(
+      `${V1}/oversight/cases/${caseId}/verdict`,
+      body,
+    ),
+};
+
+/* ----------------------------------------------------------------------------
+ * Audit ledger — FR-7.1, FR-7.2, UC-18
+ * ------------------------------------------------------------------------- */
+
+export const auditApi = {
+  verify: (range: { fromSeq?: number; toSeq?: number } = {}) =>
+    apiClient.get<VerifyLedgerResponse>(`${V1}/audit/ledger/verify${queryString(range)}`),
 };

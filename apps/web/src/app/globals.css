@@ -93,6 +93,17 @@
   }
 }
 
+/* Urdu script: Naskh face and roomier line height for Arabic-script text. */
+:lang(ur) {
+  font-family: var(--font-urdu), var(--font-sans), sans-serif;
+  line-height: 1.9;
+}
+
+:lang(ur-Latn) {
+  font-family: var(--font-sans), sans-serif;
+  line-height: inherit;
+}
+
 /* Range slider used by the confidence-threshold control. `--fill` is set inline. */
 .threshold-range {
   -webkit-appearance: none;

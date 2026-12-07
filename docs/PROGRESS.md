@@ -31,6 +31,7 @@
 - **Analytics & Risk KPIs (`apps/api/src/modules/analytics-risk`)**: Tested (implemented `GET /api/v1/analytics/kpis` with tenant-scoped RLS queries computing `adherencePercentage`, `violationsByClause`, `overrideRatio`, `costPerResolutionUsd`, `from`/`to` & `teamId` filtering, and RBAC checks; verified via Supertest unit tests).
 - **Web App Shell & Login (`apps/web`)**: Tested (configured shadcn/ui Tailwind tokens & primitives in `src/components/ui/*`, cookie-auth `apiClient` using `NEXT_PUBLIC_API_URL`, accessible `/login` page with `423 ACCOUNT_LOCKED` alerts, `(dashboard)/layout.tsx` / `DashboardShell` with role-filtered navigation across all 7 roles, and shared `ModulePlaceholder` components across all 11 role landing routes; verified via Vitest, TypeScript, ESLint, and live HTTP `200` checks).
 - **Admin Console (`apps/web`, see [`ADMIN_CONSOLE.md`](ADMIN_CONSOLE.md))**: Tested. Redesigned shell (collapsible sidebar, mobile drawer, breadcrumb, Ctrl/Cmd+K command palette, notifications, profile menu) and eight admin screens: Overview, Tenant Management, Admin Users, Policies, Rules (library, visual JSON-Logic builder with live preview, NL compiler, version history with compare and rollback), Governance and Settings. Live data where the API exists; clearly labelled preview data and "Not saved" toasts where it doesn't (gaps G-1 to G-10 in `ADMIN_CONSOLE.md`). Verified with `tsc`, ESLint, 11 Vitest tests (9 new rule-builder tests), `next build`, and browser QA against a synthetic mock API at desktop and 375 px widths with no console errors. Not yet verified against the live API with a signed-in session.
+- **Agent, Reviewer, Audit & Analytics Screens (`apps/web`, see [`ADMIN_CONSOLE.md`](ADMIN_CONSOLE.md))**: Tested against a mock API; live end-to-end run pending. Agent home, Submit Task Check (form inferred from active rules, in-line flags with clause citations and confidence, override with justification), Ask the Policy chat (citations, follow-ups, out-of-scope and abstained states), EN / اردو / Roman-Urdu switcher (right-to-left Urdu with Noto Naskh Arabic, `language` sent on checks and questions), Reviewer Queue with signed approve / reject / return verdicts, Audit Ledger verification (full or range) and Analytics KPIs. Browser-checked at desktop and 375 px widths; `tsc`, ESLint and 18 web Vitest tests pass (7 new in `apps/web/tests/coaching.test.ts`). Rebuilt `web` container healthy with every new route returning 200; the role flows were not run against the seeded live stack because sign-in needs the seed passwords. API gaps G-11 to G-17 are listed in `ADMIN_CONSOLE.md`.
 - **Full-Stack Docker Compose Runtime (`docker-compose.yml`, `apps/*/Dockerfile`, `infra/sql`)**: Tested (all 6 services `postgres`, `redis`, `minio`, `ai`, `api`, `web` healthy via `docker compose up -d --build`, Prisma migration `20261206000000_init_phase0_schema` & synthetic seed applied, `/health` endpoints + live `/api/v1/auth/login` + `/api/v1/auth/me` + `/login` SSR verified).
 
 ---
@@ -60,9 +61,9 @@
 | FR-4.6 | M4 | Cited flags with plain-language reason & confidence score | Zain | Tested |
 | FR-4.7 | M4 | Abstention & escalation when confidence < tenant threshold | Zain | Tested |
 | FR-4.9 | M4 | Reversible PII tokenization (CNIC, PK phone, PK IBAN, Luhn cards, names) | Zain | Tested |
-| FR-5.1 | M5 | Submit task forms through web UI for in-line coaching feedback | Zain | In progress |
+| FR-5.1 | M5 | Submit task forms through web UI for in-line coaching feedback | Zain | Tested (UI against mock API; live run pending; templates G-16) |
 | FR-5.4 | M5 | Multilingual input/response (partial: EN / UR / Roman-Urdu) | Zain / Hamza | Tested |
-| FR-5.6 | M5 | "Ask the Policy" copilot grounded in tenant Policy Pack with citations | Zain / Hamza | In progress |
+| FR-5.6 | M5 | "Ask the Policy" copilot grounded in tenant Policy Pack with citations | Zain / Hamza | Tested (API; UI against mock API, live run pending) |
 | FR-5.7 | M5 | Politely decline out-of-scope policy questions | Zain / Hamza | Tested |
 | FR-7.1 | M7 | Append-only per-tenant ledger (`(tenant_id, seq)`, `pg_advisory_xact_lock`, redacted payload, `Algorithm 3`) | Zain | Tested |
 | FR-7.2 | M7 | Ledger hash chain & `ledger_checkpoint` (`up_to_seq` every 1,000) verifier (`GET /api/v1/audit/ledger/verify`) | Zain | Tested |
@@ -83,9 +84,9 @@
 | UC-05 | Upload & Ingest Policy Pack | Partial (no injection scan/KG) | Hamza / Zain | In progress |
 | UC-07 | Author Compliance Rule | Full | Zain | In progress |
 | UC-08 | Simulate & Activate Rule | Partial (activation/rollback only) | Zain | In progress |
-| UC-09 | Submit Task for Coaching Check | Partial (online + rules/AI/ledger) | Zain / Hamza | In progress |
-| UC-11 | Override Flag / Escalate | Partial (in-app notifications) | Zain | In progress |
-| UC-12 | Ask the Policy | Partial (text, no voice/cache) | Hamza / Zain | In progress |
-| UC-14 | Review Escalated Case | Partial (queue + signed verdict) | Zain | In progress |
-| UC-17 | View Analytics & Risk Dashboards | Partial (`FR-9.1` KPIs only) | Zain | In progress |
-| UC-18 | Verify Ledger & Export Exam Pack | Partial (`FR-7.1`/`FR-7.2` `GET /api/v1/audit/ledger/verify` only) | Zain | In progress |
+| UC-09 | Submit Task for Coaching Check | Partial (online + rules/AI/ledger) | Zain / Hamza | In progress (web screen done; live run pending; G-12, G-16) |
+| UC-11 | Override Flag / Escalate | Partial (in-app notifications) | Zain | In progress (override dialog done; notifications G-8) |
+| UC-12 | Ask the Policy | Partial (text, no voice/cache) | Hamza / Zain | In progress (web chat done; live run pending) |
+| UC-14 | Review Escalated Case | Partial (queue + signed verdict) | Zain | In progress (web queue and verdict done; case details G-11) |
+| UC-17 | View Analytics & Risk Dashboards | Partial (`FR-9.1` KPIs only) | Zain | In progress (web KPIs done; team filter G-15) |
+| UC-18 | Verify Ledger & Export Exam Pack | Partial (`FR-7.1`/`FR-7.2` `GET /api/v1/audit/ledger/verify` only) | Zain | In progress (web verify done; entries/export G-13) |

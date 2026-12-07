@@ -39,6 +39,8 @@ import { LogoMark } from './logo';
 import { SHELL_ICONS, buildBreadcrumbs } from './nav-config';
 import { SessionProvider, deriveSessionFlags } from './session-context';
 
+import { isLanguage, LanguageProvider } from '@/lib/i18n';
+import { LanguageSwitcher } from './language-switcher';
 import { PREFERENCES_EVENT, readSidebarCollapsed, writeSidebarCollapsed } from '@/lib/preferences';
 
 export interface DashboardShellProps {
@@ -185,6 +187,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
 
   return (
     <SessionProvider value={{ user, allowedMenus, ...flags, signOut }}>
+      <LanguageProvider initial={isLanguage(user.language) ? user.language : 'en'}>
       <TooltipProvider>
         <div
           className="min-h-dvh bg-background"
@@ -296,6 +299,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
                 <Search className="h-4 w-4" aria-hidden="true" />
               </Button>
 
+              <LanguageSwitcher />
               <NotificationsButton />
 
               <DropdownMenu>
@@ -346,6 +350,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
           <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} items={commandItems} />
         </div>
       </TooltipProvider>
+      </LanguageProvider>
     </SessionProvider>
   );
 }
