@@ -46,6 +46,16 @@ async function main(): Promise<void> {
   const aiGovernance = createAIGovernanceModule({
     prisma,
     aiServiceBaseUrl: env.AI_SERVICE_URL,
+    cloudLlm: {
+      baseUrl: env.LLM_CLOUD_BASE_URL,
+      apiKey: env.LLM_CLOUD_API_KEY,
+      model: env.LLM_CLOUD_MODEL,
+    },
+    ollamaLlm: {
+      baseUrl: env.OLLAMA_BASE_URL,
+      model: env.OLLAMA_MODEL,
+    },
+    eventBus,
   });
 
   const storage = new MinioS3Storage({

@@ -2,6 +2,17 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.14-ai-governance-pipeline] - 2026-12-07
+### Added
+- Completed the 7-step `AIGovernance` pipeline (`docs/ARCHITECTURE.md` §3, `FR-4.1`, `FR-4.3`–`FR-4.7`):
+  - `LLMProvider` contract and HTTP adapters: [`CloudLLMAdapter`](apps/api/src/modules/ai-governance/adapters/cloud-llm.adapter.ts) (OpenAI-compatible `/chat/completions` + token cost estimation) and [`OllamaLLMAdapter`](apps/api/src/modules/ai-governance/adapters/ollama.adapter.ts) (local `/api/chat`, zero external cost) in [`apps/api/src/modules/ai-governance/adapters/llm-provider.ts`](apps/api/src/modules/ai-governance/adapters/llm-provider.ts).
+  - [`ModelRouter`](apps/api/src/modules/ai-governance/model-router.ts) enforcing `dataSovereign` local-only execution, automatic fallback across configured providers, automatic local Ollama fallback when paid budget is exhausted, and `SMALL -> LARGE` escalation when `selfConfidence < 0.7` (SRDS `Table 5.7` & `Algorithm 1`).
+  - [`DeterministicValidator`](apps/api/src/modules/ai-governance/deterministic-validator.ts) enforcing "rules always win" over AI suggestions, running deterministic `required_field`/`regex`/`numeric_threshold` checks, detecting contradictions with passing rules, and filtering ungrounded `clauseId` citations.
+  - [`ConfidenceScorer`](apps/api/src/modules/ai-governance/confidence-scorer.ts) implementing SRDS `Algorithm 2` (`0.30*sRet + 0.25*sRule + 0.20*sCons + 0.25*sGnd`, `0.8x` penalty on removed statements, 2-decimal rounding, and abstention below `tenant.confidenceThreshold`).
+  - Wired `runGovernedCompletion` in [`AIGovernanceFacade`](apps/api/src/modules/ai-governance/facade.ts), tenant governance config lookup in [`CostGovernor`](apps/api/src/modules/ai-governance/cost-governor.ts), module exports in [`index.ts`](apps/api/src/modules/ai-governance/index.ts), and env configuration in [`server.ts`](apps/api/src/server.ts).
+  - Added fake-adapter unit tests covering routing, fallbacks, deterministic overrides, Algorithm 2 scoring, abstention, unmasking, usage logs, and redacted audit events in [`apps/api/tests/unit/ai-governance-pipeline.test.ts`](apps/api/tests/unit/ai-governance-pipeline.test.ts).
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) (`FR-4.5`, `FR-4.6` marked `Tested`; `FR-4.1`, `FR-4.7` marked `In progress`).
+
 ## [0.1.13-policy-management] - 2026-12-07
 ### Added
 - Implemented `policy-management` module (`FR-1.1`, `FR-1.8`, `UC-05`, `ADR-002`):

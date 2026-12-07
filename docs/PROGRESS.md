@@ -24,6 +24,7 @@
 - **Retrieval Benchmark (`services/ai/eval/run_retrieval_eval.py`, Hamza)**: Tested ([`EVALUATION.md`](EVALUATION.md)). 180 golden queries plus 72 out-of-scope (FR-5.7) queries. Re-run with `RERANK_MAX_CANDIDATES=5` (2026-12-07): Recall@5 EN 1.000, UR 0.978, Roman-Urdu 0.992, so `PR-07` still passes. `RETRIEVE_SCORE_THRESHOLD` tuned from `0.50` to `0.0005`, giving 100% accept and 100% reject. `/retrieve` is now p50 3.15 s / p95 4.0 s (was ~11 s). Re-ranker then switched to `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` (ADR-007 update 3): same Recall@5, threshold `0.05` (97% valid accepted, 100% off-topic rejected), `/retrieve` p95 0.42 s, so `PR-06` is now within budget for the retrieval step.
 - **AI Pipeline E2E Test & API Contract (`services/ai`, Hamza)**: Tested. `tests/test_pipeline_e2e.py` runs parse → embed → retrieve with fake models. New parse edge cases cover DOCX tables, whitespace, two-column PDFs and page footers. [`services/ai/README.md`](../services/ai/README.md) gives Zain the exact `/parse`, `/embed`, `/retrieve` and `/health` payloads, status codes, `http://ai:8000`, and the candidate SQL using OR semantics.
 - **Policy Management & Async Ingestion (`apps/api/src/modules/policy-management`)**: Tested (implemented Policy Pack CRUD, PDF/DOCX upload `<= 50 MB` to MinIO S3, BullMQ `policy-ingestion` async pipeline parsing via `AIGovernanceFacade`, formatting clauses, generating `passage` 384-dim vectors, storing `clause.embedding::vector(384)`, tracking `UPLOADED`/`PARSING`/`INDEXED`/`FAILED` statuses + errors, and aligning `ai-governance` `AiServiceClient` with `services/ai` contracts; verified with Supertest + mocked AI client tests).
+- **AI Governance Full Pipeline (`apps/api/src/modules/ai-governance`)**: Tested (implemented `CloudLLMAdapter`, `OllamaLLMAdapter`, `ModelRouter` with data-sovereign lock, budget fallback, provider fallback & `SMALL -> LARGE` escalation, `DeterministicValidator` where rules always win, `ConfidenceScorer` per SRDS `Algorithm 2` with abstention below tenant `confidenceThreshold`, full 7-step `AIGovernanceFacade.runGovernedCompletion`, and `server.ts` env wiring; verified via unit tests with fake LLM adapters).
 
 ---
 
@@ -46,11 +47,11 @@
 | FR-3.5 | M3 | Visual condition-action rule builder (`json-logic-js`) | Zain | Not started |
 | FR-3.6 | M3 | Compile English/Urdu rule into JSON-Logic + validate for human review | Zain | Not started |
 | FR-3.7 | M3 | Rule versioning + one-click rollback | Zain | Not started |
-| FR-4.1 | M4 | Tiered model routing (rules -> cache -> small/local -> large LLM) | Zain | Not started |
+| FR-4.1 | M4 | Tiered model routing (rules -> cache -> small/local -> large LLM) | Zain | In progress |
 | FR-4.2 | M4 | Daily/monthly tenant cost ceilings + `ai_usage_log` tracking | Zain | Tested |
-| FR-4.5 | M4 | Deterministic validation cross-checking AI suggestions | Zain | Not started |
-| FR-4.6 | M4 | Cited flags with plain-language reason & confidence score | Zain | Not started |
-| FR-4.7 | M4 | Abstention & escalation when confidence < tenant threshold | Zain | Not started |
+| FR-4.5 | M4 | Deterministic validation cross-checking AI suggestions | Zain | Tested |
+| FR-4.6 | M4 | Cited flags with plain-language reason & confidence score | Zain | Tested |
+| FR-4.7 | M4 | Abstention & escalation when confidence < tenant threshold | Zain | In progress |
 | FR-4.9 | M4 | Reversible PII tokenization (CNIC, PK phone, PK IBAN, Luhn cards, names) | Zain | Tested |
 | FR-5.1 | M5 | Submit task forms through web UI for in-line coaching feedback | Zain | Not started |
 | FR-5.4 | M5 | Multilingual input/response (partial: EN / UR / Roman-Urdu) | Zain / Hamza | Not started |
