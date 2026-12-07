@@ -2,6 +2,17 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.17-oversight-workflow] - 2026-12-07
+### Added
+- Implemented `oversight-audit` override, escalation queue, and reviewer verdict workflow (`FR-4.7`, `FR-7.4`, `FR-7.5`, `FR-7.7`, `UC-11`, `UC-14`, `SRDS Table 5.5` & `Table 5.6`):
+  - Added [`PrismaOversightRepository`](apps/api/src/modules/oversight-audit/repository.ts) (`escalation_case` & `verdict` under `FORCE RLS`) and [`OversightService`](apps/api/src/modules/oversight-audit/oversight.service.ts):
+    - `POST /api/v1/oversight/overrides` & `POST /api/v1/oversight/flags/:flagId/override`: enforces written justification (`>= 10` chars), blocks `nonOverridable` deterministic flags (`400 NON_OVERRIDABLE_FLAG`), marks `LOW`/`MEDIUM` overrides `OVERRIDDEN`, and routes `HIGH`/`CRITICAL` overrides into `escalation_case` with severity-based `slaDueAt`.
+    - Wired `CoachingService` abstention handling ([`apps/api/src/modules/coaching/service.ts`](apps/api/src/modules/coaching/service.ts) & [`repository.ts`](apps/api/src/modules/coaching/repository.ts)) so checks below tenant `confidenceThreshold` (`ABSTAINED`) automatically create an `EscalationCase` with SLA due date.
+    - Reviewer escalation queue (`GET /api/v1/oversight/cases`, `GET /api/v1/oversight/cases/:caseId` ordered by `slaDueAt ASC`) and signed human verdicts (`POST /api/v1/oversight/cases/:caseId/verdict` supporting `APPROVE`, `REJECT`, `RETURN` + `feedbackLabel` + SHA-256 `signatureDigest`, restricted strictly to `COMPLIANCE_OFFICER` / `TENANT_ADMIN`).
+    - Emits `OVERSIGHT_FLAG_OVERRIDDEN`, `OVERSIGHT_CASE_ESCALATED`, and `OVERSIGHT_VERDICT_RECORDED` ledger events for every state transition (`OVERRIDE`, `ESCALATION_CREATED`, `VERDICT`).
+  - Wired `/api/v1/oversight` routes in [`apps/api/src/app.ts`](apps/api/src/app.ts) and [`apps/api/src/server.ts`](apps/api/src/server.ts); added Supertest unit tests in [`apps/api/tests/unit/oversight-workflow.test.ts`](apps/api/tests/unit/oversight-workflow.test.ts).
+- Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) (`FR-4.7`, `FR-7.4`, `FR-7.5`, `FR-7.7` marked `Tested`; `UC-11`, `UC-14` marked `In progress`).
+
 ## [0.1.16-coaching] - 2026-12-07
 ### Added
 - Implemented `coaching` module (`FR-5.1`, `FR-5.4`, `FR-5.6`, `FR-5.7`, `UC-09`, `UC-12`, SRDS `Algorithm 1`):

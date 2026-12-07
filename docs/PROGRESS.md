@@ -27,6 +27,7 @@
 - **AI Governance Full Pipeline (`apps/api/src/modules/ai-governance`)**: Tested (implemented `CloudLLMAdapter`, `OllamaLLMAdapter`, `ModelRouter` with data-sovereign lock, budget fallback, provider fallback & `SMALL -> LARGE` escalation, `DeterministicValidator` where rules always win, `ConfidenceScorer` per SRDS `Algorithm 2` with abstention below tenant `confidenceThreshold`, full 7-step `AIGovernanceFacade.runGovernedCompletion`, and `server.ts` env wiring; verified via unit tests with fake LLM adapters).
 - **Rule Engine & NL-to-JSON-Logic Compiler (`apps/api/src/modules/rule-engine`)**: Tested (implemented rule CRUD with shared `@synaprule/shared` JSON-Logic validation, English/Urdu NL-to-JSON-Logic compilation via `AIGovernanceFacade` validated prior to human approval, immutable `RuleVersion` versioning, activation, one-click rollback, `RULE_CREATED`/`RULE_ACTIVATED`/`RULE_ROLLED_BACK` ledger events, and `/api/v1/rules/*` routes; verified with Supertest + mocked AI client tests).
 - **Coaching Checks & Ask the Policy (`apps/api/src/modules/coaching`)**: Tested (implemented `POST /api/v1/checks` and `GET /api/v1/checks/:checkId` following SRDS `Algorithm 1` with `RULES` fast-path + hybrid retrieval + `AIGovernanceFacade` pipeline + idempotency + `COACHING_CHECK_COMPLETED` ledger event, `POST /api/v1/coaching/ask` with `tsvector`/`pgvector` hybrid search, `/retrieve` `inScope` out-of-scope polite decline, hydrated citations, and `en`/`ur`/`roman_urdu` responses; verified via Supertest unit tests).
+- **Oversight Override, Escalation & Signed Verdict (`apps/api/src/modules/oversight-audit`)**: Tested (implemented `POST /api/v1/oversight/overrides` & `/flags/:flagId/override` enforcing written justification & non-overridable blocking, SLA-timed escalation queue routing for `HIGH`/`CRITICAL` overrides and low-confidence abstentions (`GET /api/v1/oversight/cases*`), reviewer-only signed verdicts `APPROVE`/`REJECT`/`RETURN` (`POST /api/v1/oversight/cases/:caseId/verdict`) with SHA-256 signature digests, and ledger events `OVERRIDE`/`ESCALATION_CREATED`/`VERDICT`; verified via Supertest unit tests).
 
 ---
 
@@ -53,7 +54,7 @@
 | FR-4.2 | M4 | Daily/monthly tenant cost ceilings + `ai_usage_log` tracking | Zain | Tested |
 | FR-4.5 | M4 | Deterministic validation cross-checking AI suggestions | Zain | Tested |
 | FR-4.6 | M4 | Cited flags with plain-language reason & confidence score | Zain | Tested |
-| FR-4.7 | M4 | Abstention & escalation when confidence < tenant threshold | Zain | In progress |
+| FR-4.7 | M4 | Abstention & escalation when confidence < tenant threshold | Zain | Tested |
 | FR-4.9 | M4 | Reversible PII tokenization (CNIC, PK phone, PK IBAN, Luhn cards, names) | Zain | Tested |
 | FR-5.1 | M5 | Submit task forms through web UI for in-line coaching feedback | Zain | In progress |
 | FR-5.4 | M5 | Multilingual input/response (partial: EN / UR / Roman-Urdu) | Zain / Hamza | Tested |
@@ -61,9 +62,9 @@
 | FR-5.7 | M5 | Politely decline out-of-scope policy questions | Zain / Hamza | Tested |
 | FR-7.1 | M7 | Append-only per-tenant ledger (`(tenant_id, seq)`, `pg_advisory_xact_lock`, redacted payload, `Algorithm 3`) | Zain | Tested |
 | FR-7.2 | M7 | Ledger hash chain & `ledger_checkpoint` (`up_to_seq` every 1,000) verifier (`GET /api/v1/audit/ledger/verify`) | Zain | Tested |
-| FR-7.4 | M7 | Agent flag override requiring written justification | Zain | Not started |
-| FR-7.5 | M7 | High/critical overrides routed to compliance officer queue with SLA | Zain | Not started |
-| FR-7.7 | M7 | Reviewer signed verdict (`approve`/`reject`/`return`); AI never decides | Zain | Not started |
+| FR-7.4 | M7 | Agent flag override requiring written justification | Zain | Tested |
+| FR-7.5 | M7 | High/critical overrides routed to compliance officer queue with SLA | Zain | Tested |
+| FR-7.7 | M7 | Reviewer signed verdict (`approve`/`reject`/`return`); AI never decides | Zain | Tested |
 | FR-9.1 | M9 | Manager KPIs (partial: adherence %, violations by clause, override ratio) | Zain | Not started |
 
 ---
@@ -79,8 +80,8 @@
 | UC-07 | Author Compliance Rule | Full | Zain | In progress |
 | UC-08 | Simulate & Activate Rule | Partial (activation/rollback only) | Zain | In progress |
 | UC-09 | Submit Task for Coaching Check | Partial (online + rules/AI/ledger) | Zain / Hamza | In progress |
-| UC-11 | Override Flag / Escalate | Partial (in-app notifications) | Zain | Not started |
+| UC-11 | Override Flag / Escalate | Partial (in-app notifications) | Zain | In progress |
 | UC-12 | Ask the Policy | Partial (text, no voice/cache) | Hamza / Zain | In progress |
-| UC-14 | Review Escalated Case | Partial (queue + signed verdict) | Zain | Not started |
+| UC-14 | Review Escalated Case | Partial (queue + signed verdict) | Zain | In progress |
 | UC-17 | View Analytics & Risk Dashboards | Partial (`FR-9.1` KPIs only) | Zain | Not started |
 | UC-18 | Verify Ledger & Export Exam Pack | Partial (`FR-7.1`/`FR-7.2` `GET /api/v1/audit/ledger/verify` only) | Zain | In progress |

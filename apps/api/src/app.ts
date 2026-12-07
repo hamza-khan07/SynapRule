@@ -23,7 +23,9 @@ export interface CreateAppOptions {
     | 'requireTenant'
     | 'meController'
   >;
-  oversightAudit?: Pick<OversightAuditModule, 'auditRouter'>;
+  oversightAudit?: Pick<OversightAuditModule, 'auditRouter'> & {
+    oversightRouter?: OversightAuditModule['oversightRouter'];
+  };
   policyManagement?: Pick<PolicyManagementModule, 'policyRouter'>;
   ruleEngine?: Pick<RuleEngineModule, 'ruleRouter'>;
   coaching?: Pick<CoachingModule, 'checksRouter' | 'coachingRouter'>;
@@ -103,6 +105,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   if (options.oversightAudit) {
     app.use('/api/v1/audit', options.oversightAudit.auditRouter);
+    if (options.oversightAudit.oversightRouter) {
+      app.use('/api/v1/oversight', options.oversightAudit.oversightRouter);
+    }
   }
 
   if (options.policyManagement) {

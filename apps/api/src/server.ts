@@ -39,12 +39,6 @@ async function main(): Promise<void> {
     sessionInactivityMinutes: env.SESSION_INACTIVITY_MINUTES,
   });
 
-  const oversightAudit = createOversightAuditModule({
-    prisma,
-    eventBus,
-    auth: tenancyIdentity,
-  });
-
   const aiGovernance = createAIGovernanceModule({
     prisma,
     aiServiceBaseUrl: env.AI_SERVICE_URL,
@@ -94,6 +88,19 @@ async function main(): Promise<void> {
     aiGovernance: aiGovernance.facade,
     eventBus,
     auth: tenancyIdentity,
+  });
+
+  const oversightAudit = createOversightAuditModule({
+    prisma,
+    eventBus,
+    auth: tenancyIdentity,
+    coachingOversight: coaching.service,
+  });
+
+  coaching.service.setAbstentionEscalationHandler(async (payload) => {
+    if (oversightAudit.oversightService) {
+      await oversightAudit.oversightService.createEscalationFromAbstention(payload);
+    }
   });
 
   const app = createApp({

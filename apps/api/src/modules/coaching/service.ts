@@ -4,6 +4,7 @@ import {
   FlagStatus,
   Language,
   ModelTier,
+  Severity,
   SubmissionStatus,
   createDomainEvent,
   type AskPolicyRequest,
@@ -22,7 +23,45 @@ import type {
   RetrievedClause,
 } from '../ai-governance/index.js';
 import type { ClauseDocumentInfo, HybridClauseCandidate } from '../policy-management/index.js';
-import type { CoachingRepository, SaveCitationInput, SaveFlagInput } from './repository.js';
+import type {
+  CoachingRepository,
+  OversightFlagRecord,
+  SaveCitationInput,
+  SaveFlagInput,
+} from './repository.js';
+
+export type AbstentionEscalationHandler = (input: {
+  tenantId: string;
+  submissionId: string;
+  flagId: string;
+  severity: Severity;
+  actorUserId: string;
+}) => Promise<unknown>;
+
+export interface CoachingOversightPort {
+  getFlagForOversight(tenantId: string, flagId: string): Promise<OversightFlagRecord | null>;
+  updateFlagOverrideOutcome(
+    tenantId: string,
+    input: {
+      flagId: string;
+      submissionId: string;
+      flagStatus: FlagStatus;
+      submissionStatus: SubmissionStatus;
+      justification: string;
+      actorUserId: string;
+      overriddenAt: Date;
+    },
+  ): Promise<void>;
+  applyVerdictOutcome(
+    tenantId: string,
+    input: {
+      flagId: string;
+      submissionId: string;
+      flagStatus: FlagStatus;
+      submissionStatus: SubmissionStatus;
+    },
+  ): Promise<void>;
+}
 
 export interface PolicyRetrievalPort {
   getClausesWithDocumentsByIds(
@@ -56,6 +95,7 @@ export interface CoachingServiceDeps {
     'maskObject' | 'maskText' | 'embedTexts' | 'retrieveClauses' | 'runGovernedCompletion'
   >;
   eventBus: DomainEventBusPort;
+  onAbstentionEscalation?: AbstentionEscalationHandler;
 }
 
 const NARRATIVE_FIELD_KEYS = new Set([
@@ -246,8 +286,44 @@ function parseAskPolicyJsonOutput(rawContent: string): {
 /**
  * Omni-Channel Compliance Coaching & "Ask the Policy" Service (`FR-5.1`, `FR-5.4`, `FR-5.6`, `FR-5.7`, `UC-09`, `UC-12`).
  */
-export class CoachingService {
-  constructor(private readonly deps: CoachingServiceDeps) {}
+export class CoachingService implements CoachingOversightPort {
+  private abstentionEscalator?: AbstentionEscalationHandler;
+
+  constructor(private readonly deps: CoachingServiceDeps) {
+    this.abstentionEscalator = deps.onAbstentionEscalation;
+  }
+
+  public setAbstentionEscalationHandler(handler: AbstentionEscalationHandler): void {
+    this.abstentionEscalator = handler;
+  }
+
+  public async getFlagForOversight(
+    tenantId: string,
+    flagId: string,
+  ): Promise<OversightFlagRecord | null> {
+    if (!this.deps.repository.getFlagForOversight) {
+      return null;
+    }
+    return this.deps.repository.getFlagForOversight(tenantId, flagId);
+  }
+
+  public async updateFlagOverrideOutcome(
+    tenantId: string,
+    input: Parameters<CoachingOversightPort['updateFlagOverrideOutcome']>[1],
+  ): Promise<void> {
+    if (this.deps.repository.updateFlagOverrideOutcome) {
+      await this.deps.repository.updateFlagOverrideOutcome(tenantId, input);
+    }
+  }
+
+  public async applyVerdictOutcome(
+    tenantId: string,
+    input: Parameters<CoachingOversightPort['applyVerdictOutcome']>[1],
+  ): Promise<void> {
+    if (this.deps.repository.applyVerdictOutcome) {
+      await this.deps.repository.applyVerdictOutcome(tenantId, input);
+    }
+  }
 
   public async getCheckById(tenantId: string, checkId: string): Promise<CoachingCheckResponse> {
     const existing = await this.deps.repository.getCheckById(tenantId, checkId, getAdvisoryNotice);
@@ -478,11 +554,11 @@ export class CoachingService {
         validClauseIds,
       });
 
-      const flags: SaveFlagInput[] = completion.flags.map((flag) => ({
+      const flags: SaveFlagInput[] = completion.flags.map((flag, idx) => ({
         ruleId: flag.ruleId,
         fieldName: flag.fieldName,
         severity: flag.severity,
-        status: FlagStatus.OPEN,
+        status: completion.abstained && idx === 0 ? FlagStatus.ESCALATED : FlagStatus.OPEN,
         reason: flag.reason,
         nonOverridable: flag.nonOverridable,
         confidence: completion.confidence.score,
@@ -494,7 +570,25 @@ export class CoachingService {
         ),
       }));
 
-      // TODO(FR-7.5, Algorithm 1 line 22): Create EscalationCase via M7 oversight workflow when abstained.
+      // SRDS Algorithm 1 lines 21-22: ensure an escalation anchor Flag exists when abstained with zero flags.
+      if (completion.abstained && flags.length === 0) {
+        flags.push({
+          ruleId: null,
+          fieldName: null,
+          severity: Severity.HIGH,
+          status: FlagStatus.ESCALATED,
+          reason:
+            'Low-confidence coaching check abstained below tenant threshold and requires human compliance review.',
+          nonOverridable: false,
+          confidence: completion.confidence.score,
+          citations: hydrateCitations(
+            completion.citedClauseIds,
+            candidateMap,
+            retrievedMap,
+            retrievedClauses[0]?.score ?? completion.confidence.score,
+          ),
+        });
+      }
 
       const submissionStatus = completion.abstained
         ? SubmissionStatus.ESCALATED
@@ -520,6 +614,17 @@ export class CoachingService {
         flags,
         advisoryNotice,
       });
+
+      if (completion.abstained && this.abstentionEscalator && saved.flags[0]) {
+        const anchorFlag = saved.flags[0];
+        await this.abstentionEscalator({
+          tenantId,
+          submissionId: saved.submissionId,
+          flagId: anchorFlag.id,
+          severity: anchorFlag.severity,
+          actorUserId: userId,
+        });
+      }
     }
 
     await this.deps.eventBus.publish(

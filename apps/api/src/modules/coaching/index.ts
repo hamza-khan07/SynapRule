@@ -8,6 +8,7 @@ import { CoachingController } from './controller.js';
 import {
   PrismaCoachingRepository,
   type CoachingRepository,
+  type OversightFlagRecord,
   type SaveCitationInput,
   type SaveCoachingCheckInput,
   type SaveFlagInput,
@@ -16,6 +17,8 @@ import { createCoachingRouters } from './routes.js';
 import {
   CoachingService,
   getAdvisoryNotice,
+  type AbstentionEscalationHandler,
+  type CoachingOversightPort,
   type PolicyRetrievalPort,
   type RuleEvaluationPort,
 } from './service.js';
@@ -24,7 +27,10 @@ export {
   CoachingService,
   PrismaCoachingRepository,
   getAdvisoryNotice,
+  type AbstentionEscalationHandler,
+  type CoachingOversightPort,
   type CoachingRepository,
+  type OversightFlagRecord,
   type PolicyRetrievalPort,
   type RuleEvaluationPort,
   type SaveCitationInput,
@@ -44,6 +50,7 @@ export interface CreateCoachingModuleOptions {
   eventBus: DomainEventBusPort;
   auth: Pick<AuthMiddleware, 'authenticate' | 'requireRole' | 'requireTenant'>;
   dbOptions?: TenantDbOptions;
+  onAbstentionEscalation?: AbstentionEscalationHandler;
 }
 
 export interface CoachingModule {
@@ -70,6 +77,7 @@ export function createCoachingModule(options: CreateCoachingModuleOptions): Coac
     policyRetrieval: options.policyRetrieval,
     aiGovernance: options.aiGovernance,
     eventBus: options.eventBus,
+    onAbstentionEscalation: options.onAbstentionEscalation,
   });
 
   const controller = new CoachingController(service);
