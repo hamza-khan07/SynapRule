@@ -30,6 +30,7 @@
 - **Oversight Override, Escalation & Signed Verdict (`apps/api/src/modules/oversight-audit`)**: Tested (implemented `POST /api/v1/oversight/overrides` & `/flags/:flagId/override` enforcing written justification & non-overridable blocking, SLA-timed escalation queue routing for `HIGH`/`CRITICAL` overrides and low-confidence abstentions (`GET /api/v1/oversight/cases*`), reviewer-only signed verdicts `APPROVE`/`REJECT`/`RETURN` (`POST /api/v1/oversight/cases/:caseId/verdict`) with SHA-256 signature digests, and ledger events `OVERRIDE`/`ESCALATION_CREATED`/`VERDICT`; verified via Supertest unit tests).
 - **Analytics & Risk KPIs (`apps/api/src/modules/analytics-risk`)**: Tested (implemented `GET /api/v1/analytics/kpis` with tenant-scoped RLS queries computing `adherencePercentage`, `violationsByClause`, `overrideRatio`, `costPerResolutionUsd`, `from`/`to` & `teamId` filtering, and RBAC checks; verified via Supertest unit tests).
 - **Web App Shell & Login (`apps/web`)**: Tested (configured shadcn/ui Tailwind tokens & primitives in `src/components/ui/*`, cookie-auth `apiClient` using `NEXT_PUBLIC_API_URL`, accessible `/login` page with `423 ACCOUNT_LOCKED` alerts, `(dashboard)/layout.tsx` / `DashboardShell` with role-filtered navigation across all 7 roles, and shared `ModulePlaceholder` components across all 11 role landing routes; verified via Vitest, TypeScript, ESLint, and live HTTP `200` checks).
+- **Admin Console (`apps/web`, see [`ADMIN_CONSOLE.md`](ADMIN_CONSOLE.md))**: Tested. Redesigned shell (collapsible sidebar, mobile drawer, breadcrumb, Ctrl/Cmd+K command palette, notifications, profile menu) and eight admin screens: Overview, Tenant Management, Admin Users, Policies, Rules (library, visual JSON-Logic builder with live preview, NL compiler, version history with compare and rollback), Governance and Settings. Live data where the API exists; clearly labelled preview data and "Not saved" toasts where it doesn't (gaps G-1 to G-10 in `ADMIN_CONSOLE.md`). Verified with `tsc`, ESLint, 11 Vitest tests (9 new rule-builder tests), `next build`, and browser QA against a synthetic mock API at desktop and 375 px widths with no console errors. Not yet verified against the live API with a signed-in session.
 - **Full-Stack Docker Compose Runtime (`docker-compose.yml`, `apps/*/Dockerfile`, `infra/sql`)**: Tested (all 6 services `postgres`, `redis`, `minio`, `ai`, `api`, `web` healthy via `docker compose up -d --build`, Prisma migration `20261206000000_init_phase0_schema` & synthetic seed applied, `/health` endpoints + live `/api/v1/auth/login` + `/api/v1/auth/me` + `/login` SSR verified).
 
 ---
@@ -50,7 +51,7 @@
 | FR-1.8 | M1 | Display document processing status & errors | Zain | Tested |
 | FR-3.1 | M3 | Platform Super Admin create/suspend/reactivate tenants | Zain | Tested |
 | FR-3.2 | M3 | PostgreSQL RLS (`FORCE ROW LEVEL SECURITY`) on all tenant tables | Zain | Tested |
-| FR-3.5 | M3 | Visual condition-action rule builder (`json-logic-js`) | Zain | In progress |
+| FR-3.5 | M3 | Visual condition-action rule builder (`json-logic-js`) | Zain | Tested |
 | FR-3.6 | M3 | Compile English/Urdu rule into JSON-Logic + validate for human review | Zain | Tested |
 | FR-3.7 | M3 | Rule versioning + one-click rollback | Zain | Tested |
 | FR-4.1 | M4 | Tiered model routing (rules -> cache -> small/local -> large LLM) | Zain | In progress |
@@ -78,7 +79,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | UC-01 | Log In (email/password, lockout, 30m session) | Full (no SSO) | Zain | Tested |
 | UC-02 | Provision Tenant | Partial (no sector clone/email) | Zain | In progress |
-| UC-03 | Configure AI Governance & Budgets | Full | Zain | Not started |
+| UC-03 | Configure AI Governance & Budgets | Full | Zain | In progress (UI done; needs `GET`/`PUT /api/v1/governance/settings`) |
 | UC-05 | Upload & Ingest Policy Pack | Partial (no injection scan/KG) | Hamza / Zain | In progress |
 | UC-07 | Author Compliance Rule | Full | Zain | In progress |
 | UC-08 | Simulate & Activate Rule | Partial (activation/rollback only) | Zain | In progress |

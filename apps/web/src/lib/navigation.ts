@@ -29,25 +29,25 @@ export const NAV_ITEMS_BY_KEY: Record<NavigationMenuKey, NavItemDefinition> = {
   },
   'policy-packs': {
     key: 'policy-packs',
-    label: 'Policy Packs',
+    label: 'Policies',
     href: '/admin/policies',
     description: 'Upload and manage SOP documents',
   },
   'rules-studio': {
     key: 'rules-studio',
-    label: 'Rule Studio',
+    label: 'Rules',
     href: '/admin/rules',
     description: 'JSON-Logic and NL rule authoring',
   },
   'users-roles': {
     key: 'users-roles',
-    label: 'Users & Roles',
+    label: 'Admin Users',
     href: '/admin/users',
     description: 'Workspace members and role access',
   },
   'ai-governance': {
     key: 'ai-governance',
-    label: 'AI Governance',
+    label: 'Governance',
     href: '/admin/governance',
     description: 'Cost budgets, data sovereignty, thresholds',
   },
@@ -114,10 +114,86 @@ export function resolveNavItemsForUser(
     .filter((item): item is NavItemDefinition => Boolean(item));
 }
 
+/** Roles that land on the admin Overview dashboard instead of their first module. */
+export const OVERVIEW_ROLES: ReadonlySet<RoleName> = new Set([
+  RoleName.PLATFORM_SUPER_ADMIN,
+  RoleName.TENANT_ADMIN,
+]);
+
+export const OVERVIEW_HREF = '/overview';
+export const SETTINGS_HREF = '/settings';
+
 export function getDefaultRouteForRole(
   role: RoleName,
   allowedMenus?: readonly NavigationMenuKey[],
 ): string {
+  if (OVERVIEW_ROLES.has(role)) return OVERVIEW_HREF;
   const items = resolveNavItemsForUser(role, allowedMenus);
   return items[0]?.href ?? '/agent';
+}
+
+/** Canonical sidebar order for the admin console. Unlisted keys keep their API order after these. */
+const SHELL_ORDER: readonly NavigationMenuKey[] = [
+  'tenants',
+  'users-roles',
+  'policy-packs',
+  'rules-studio',
+  'ai-governance',
+];
+
+export type ShellNavKey = NavigationMenuKey | 'overview' | 'settings';
+
+export interface ShellNavItem {
+  key: ShellNavKey;
+  label: string;
+  href: string;
+  description: string;
+}
+
+/**
+ * Full sidebar model: Overview (admin roles), role-permitted modules in canonical order,
+ * and Settings for every signed-in user. Role filtering still comes from `allowedMenus`.
+ */
+export function buildShellNav(
+  role: RoleName,
+  allowedMenus?: readonly NavigationMenuKey[],
+): { primary: ShellNavItem[]; secondary: ShellNavItem[] } {
+  const permitted = resolveNavItemsForUser(role, allowedMenus);
+  // The platform admin directory runs on preview data until a cross-tenant users endpoint
+  // exists (docs/ADMIN_CONSOLE.md, gap G-1). The API's menu list doesn't include it yet.
+  if (role === RoleName.PLATFORM_SUPER_ADMIN && !permitted.some((item) => item.key === 'users-roles')) {
+    const users = NAV_ITEMS_BY_KEY['users-roles'];
+    if (users) permitted.push(users);
+  }
+  const rank = (key: NavigationMenuKey) => {
+    const index = SHELL_ORDER.indexOf(key);
+    return index === -1 ? SHELL_ORDER.length : index;
+  };
+  const ordered = permitted
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => rank(a.item.key) - rank(b.item.key) || a.index - b.index)
+    .map(({ item }) => item);
+
+  const primary: ShellNavItem[] = [];
+  if (OVERVIEW_ROLES.has(role)) {
+    primary.push({
+      key: 'overview',
+      label: 'Overview',
+      href: OVERVIEW_HREF,
+      description: 'Workspace health at a glance',
+    });
+  }
+  primary.push(...ordered);
+
+  return {
+    primary,
+    secondary: [
+      {
+        key: 'settings',
+        label: 'Settings',
+        href: SETTINGS_HREF,
+        description: 'Profile, security and workspace preferences',
+      },
+    ],
+  };
 }

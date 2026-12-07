@@ -2,6 +2,22 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.22-admin-console] - 2026-12-07
+### Added
+- Enterprise admin console in `apps/web` (`FR-1.1`, `FR-1.8`, `FR-3.1`, `FR-3.5`–`FR-3.7`, `UC-02`, `UC-03`, `UC-05`, `UC-07`). See [`docs/ADMIN_CONSOLE.md`](docs/ADMIN_CONSOLE.md).
+  - Design system: light theme tokens, IBM Plex Sans/Mono, status palette, elevation levels, and new primitives (dialog, sheet, dropdown menu, popover, tooltip, toaster, table, field, switch, progress, tabs, segmented control, skeleton).
+  - Shell: collapsible sidebar with saved state, mobile drawer, breadcrumb, Ctrl/Cmd+K command palette, notifications popover, profile menu, and Overview/Settings entries. Admin Users now appears for platform super admins.
+  - New `/overview` (role-adaptive KPIs, tenants, service health, quick actions) and `/settings` (profile, session security, interface preferences, API endpoint).
+  - Tenant Management, Admin Users, Policies (drag-and-drop upload with real progress, live pipeline status, retry), Rules (visual JSON-Logic builder with nested groups and live preview, NL compiler review, version history with compare/rollback) and Governance (budget meters, 14-day spend chart, limits, confidence threshold slider, confirmation).
+  - Typed endpoint wrappers in `src/lib/api/endpoints.ts`, XHR upload with progress, `useResource` hook, shared-schema form validation, and clearly separated preview data in `src/lib/preview`.
+  - 9 Vitest tests for the rule builder and line diff in [`apps/web/tests/rule-builder.test.ts`](apps/web/tests/rule-builder.test.ts).
+  - Opt-in dev proxy in `next.config.mjs` (`API_PROXY_TARGET`) for same-origin cookies in local development.
+### Changed
+- Replaced the placeholder admin pages (`admin/policies`, `admin/rules`, `admin/users`, `admin/governance`, `super-admin/tenants`). Admin roles now land on `/overview`.
+- Resized the login password toggle to match the new input height.
+### Known gaps
+- Endpoints the console needs but the API lacks are listed as G-1 to G-10 in `docs/ADMIN_CONSOLE.md`. Those screens use labelled preview data and never report a save that did not happen.
+
 ## [0.1.21-web-dashboard-placeholders] - 2026-12-07
 ### Fixed
 - Added shared [`ModulePlaceholder`](apps/web/src/components/shell/module-placeholder.tsx) component and exported React default page components across all 11 dashboard placeholder routes (`admin/policies`, `admin/rules`, `admin/users`, `admin/governance`, `agent`, `analytics`, `audit`, `coaching/ask`, `coaching/submit`, `reviewer`, `super-admin/tenants`) so Next.js renders every role-filtered landing page cleanly after login.

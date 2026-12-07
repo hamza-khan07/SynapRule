@@ -130,6 +130,80 @@ export async function apiRequest<TResponse>(
   return (await response.json()) as TResponse;
 }
 
+/**
+ * Multipart upload via XMLHttpRequest so callers can render real byte-level upload progress
+ * (`fetch` does not expose request upload progress in browsers).
+ */
+export function apiUpload<TResponse>(
+  path: string,
+  formData: FormData,
+  options: { onProgress?: (fraction: number) => void; signal?: AbortSignal } = {},
+): Promise<TResponse> {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  const url = `${getApiBaseUrl()}${normalizedPath}`;
+
+  return new Promise<TResponse>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    xhr.withCredentials = true;
+    xhr.responseType = 'text';
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) options.onProgress?.(event.loaded / event.total);
+    };
+
+    xhr.onload = () => {
+      let json: unknown = undefined;
+      try {
+        json = xhr.responseText ? JSON.parse(xhr.responseText) : undefined;
+      } catch {
+        json = undefined;
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(json as TResponse);
+        return;
+      }
+      const payload = (json ?? {}) as ApiErrorPayload;
+      reject(
+        new ApiClientError({
+          status: xhr.status,
+          code: payload.error?.code ?? 'API_ERROR',
+          message: payload.error?.message ?? `Upload failed with status ${xhr.status}`,
+          requestId: payload.error?.requestId,
+          details: payload.error?.details,
+        }),
+      );
+    };
+
+    xhr.onerror = () =>
+      reject(
+        new ApiClientError({
+          status: 0,
+          code: 'NETWORK_ERROR',
+          message: 'Unable to reach SynapRule API',
+        }),
+      );
+    xhr.onabort = () =>
+      reject(new ApiClientError({ status: 0, code: 'ABORTED', message: 'Upload cancelled' }));
+
+    options.signal?.addEventListener('abort', () => xhr.abort(), { once: true });
+    xhr.send(formData);
+  });
+}
+
+/** Human-readable message for any error thrown by the API layer. */
+export function describeApiError(error: unknown): string {
+  if (error instanceof ApiClientError) {
+    if (error.status === 0) return 'The SynapRule API could not be reached. Check that it is running.';
+    if (error.status === 403) return 'Your role does not have access to this resource.';
+    const details = error.details as { issues?: Array<{ message?: string; path?: unknown }> } | undefined;
+    const firstIssue = details?.issues?.find((issue) => typeof issue.message === 'string');
+    if (firstIssue?.message) return `${error.message}: ${firstIssue.message}`;
+    return error.message;
+  }
+  return error instanceof Error ? error.message : 'Something went wrong.';
+}
+
 export const apiClient = {
   get: <TResponse>(path: string, init?: RequestInit) =>
     apiRequest<TResponse>(path, { ...init, method: 'GET' }),

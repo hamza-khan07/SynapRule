@@ -182,7 +182,7 @@ export default function LoginPage() {
                       setPassword(e.target.value);
                       clearErrorsOnEdit();
                     }}
-                    className="pr-12"
+                    className="pr-10"
                   />
                   <Button
                     type="button"
@@ -191,7 +191,7 @@ export default function LoginPage() {
                     aria-pressed={showPassword}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-1 h-10 w-10 text-muted-foreground hover:text-foreground"
+                    className="absolute right-0.5 h-8 w-8 text-muted-foreground hover:text-foreground"
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" aria-hidden="true" />

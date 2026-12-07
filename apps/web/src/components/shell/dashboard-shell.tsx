@@ -1,64 +1,75 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import * as React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import {
-  Activity,
-  BarChart3,
-  Building2,
-  CheckCircle2,
-  FileText,
-  Home,
+  Bell,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   LogOut,
   Menu,
-  MessageSquareText,
-  Scale,
-  ShieldAlert,
-  ShieldCheck,
-  SlidersHorizontal,
-  Users,
+  Search,
+  Settings,
+  UserRound,
   X,
 } from 'lucide-react';
 import type { AuthUserDto } from '@synaprule/shared';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DialogOverlay } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Skeleton } from '@/components/ui/primitives';
+import { Tooltip, TooltipProvider } from '@/components/ui/tooltip';
 import { ApiClientError, apiClient, type NavigationMenuKey } from '@/lib/api-client';
-import { ROLE_LABELS, resolveNavItemsForUser } from '@/lib/navigation';
+import { initials } from '@/lib/format';
+import { ROLE_LABELS, buildShellNav, type ShellNavItem } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
+import { CommandPalette, type CommandItem } from './command-palette';
+import { LogoMark } from './logo';
+import { SHELL_ICONS, buildBreadcrumbs } from './nav-config';
+import { SessionProvider, deriveSessionFlags } from './session-context';
 
-const NAV_ICONS: Record<NavigationMenuKey, React.ComponentType<{ className?: string }>> = {
-  'agent-home': Home,
-  'task-check': CheckCircle2,
-  'ask-policy': MessageSquareText,
-  'policy-packs': FileText,
-  'rules-studio': Scale,
-  'users-roles': Users,
-  'ai-governance': SlidersHorizontal,
-  'reviewer-queue': ShieldAlert,
-  analytics: BarChart3,
-  'audit-console': Activity,
-  tenants: Building2,
-  'developer-portal': SlidersHorizontal,
-};
+import { PREFERENCES_EVENT, readSidebarCollapsed, writeSidebarCollapsed } from '@/lib/preferences';
 
 export interface DashboardShellProps {
   children: React.ReactNode;
 }
 
+function isCurrentPath(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 export function DashboardShell({ children }: DashboardShellProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const navId = useId();
 
-  const [user, setUser] = useState<AuthUserDto | null>(null);
-  const [allowedMenus, setAllowedMenus] = useState<NavigationMenuKey[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
+  const [user, setUser] = React.useState<AuthUserDto | null>(null);
+  const [allowedMenus, setAllowedMenus] = React.useState<NavigationMenuKey[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [collapsed, setCollapsed] = React.useState(false);
+  const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [paletteOpen, setPaletteOpen] = React.useState(false);
+  const [signingOut, setSigningOut] = React.useState(false);
 
-  useEffect(() => {
+  React.useEffect(() => {
+    const sync = () => setCollapsed(readSidebarCollapsed());
+    sync();
+    window.addEventListener(PREFERENCES_EVENT, sync);
+    return () => window.removeEventListener(PREFERENCES_EVENT, sync);
+  }, []);
+
+  React.useEffect(() => {
     let active = true;
     apiClient.auth
       .me()
@@ -77,17 +88,27 @@ export function DashboardShell({ children }: DashboardShellProps) {
         setLoadError(err instanceof Error ? err.message : 'Unable to load workspace session.');
         setLoading(false);
       });
-
     return () => {
       active = false;
     };
   }, [router]);
 
-  useEffect(() => {
-    setMobileMenuOpen(false);
+  React.useEffect(() => {
+    setMobileOpen(false);
   }, [pathname]);
 
-  async function handleSignOut() {
+  React.useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const signOut = React.useCallback(async () => {
     setSigningOut(true);
     try {
       await apiClient.auth.logout();
@@ -96,147 +117,439 @@ export function DashboardShell({ children }: DashboardShellProps) {
     } finally {
       router.replace('/login');
     }
+  }, [router]);
+
+  function toggleCollapsed() {
+    writeSidebarCollapsed(!collapsed);
   }
 
-  if (loading) {
-    return (
-      <main className="flex min-h-dvh items-center justify-center p-6">
-        <div className="flex items-center gap-3 text-sm text-muted-foreground" role="status">
-          <ShieldCheck className="h-5 w-5 animate-pulse text-primary" aria-hidden="true" />
-          <span>Verifying session…</span>
-        </div>
-      </main>
-    );
-  }
+  if (loading) return <ShellSkeleton />;
 
   if (loadError || !user) {
     return (
       <main className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
-        <p className="text-sm text-destructive" role="alert">
-          {loadError ?? 'Authentication session expired.'}
-        </p>
-        <Button onClick={() => router.replace('/login')}>Return to Sign in</Button>
+        <LogoMark />
+        <div>
+          <p className="text-sm font-semibold">Your workspace could not be loaded</p>
+          <p className="mt-1 text-[13px] text-muted-foreground" role="alert">
+            {loadError ?? 'Your session has expired.'}
+          </p>
+        </div>
+        <Button onClick={() => router.replace('/login')}>Return to sign in</Button>
       </main>
     );
   }
 
-  const navItems = resolveNavItemsForUser(user.role, allowedMenus);
-  const homeHref = navItems[0]?.href ?? '/agent';
+  const nav = buildShellNav(user.role, allowedMenus);
+  const allNav = [...nav.primary, ...nav.secondary];
+  const crumbs = buildBreadcrumbs(pathname, allNav);
+  const flags = deriveSessionFlags(user);
+  const roleLabel = ROLE_LABELS[user.role] ?? user.role;
+
+  const commandItems: CommandItem[] = [
+    ...allNav.map((item) => ({
+      id: `page-${item.key}`,
+      label: item.label,
+      hint: item.description,
+      group: 'Pages' as const,
+      href: item.href,
+      icon: SHELL_ICONS[item.key],
+    })),
+    ...(allowedMenus.includes('tenants')
+      ? [{ id: 'new-tenant', label: 'Add tenant', group: 'Actions' as const, href: '/super-admin/tenants?create=1', icon: SHELL_ICONS.tenants }]
+      : []),
+    ...(allowedMenus.includes('users-roles')
+      ? [{ id: 'new-user', label: 'Add admin user', group: 'Actions' as const, href: '/admin/users?create=1', icon: SHELL_ICONS['users-roles'] }]
+      : []),
+    ...(allowedMenus.includes('policy-packs') && flags.isTenantAdmin
+      ? [{ id: 'upload', label: 'Upload policy document', group: 'Actions' as const, href: '/admin/policies?upload=1', icon: SHELL_ICONS['policy-packs'] }]
+      : []),
+    ...(allowedMenus.includes('rules-studio') && flags.canAuthorRules
+      ? [{ id: 'new-rule', label: 'Create rule', group: 'Actions' as const, href: '/admin/rules/new', icon: SHELL_ICONS['rules-studio'] }]
+      : []),
+  ];
+
+  const sidebar = (mobile: boolean) => (
+    <SidebarContent
+      user={user}
+      roleLabel={roleLabel}
+      primary={nav.primary}
+      secondary={nav.secondary}
+      pathname={pathname}
+      collapsed={mobile ? false : collapsed}
+      onToggleCollapsed={mobile ? undefined : toggleCollapsed}
+      onSignOut={signOut}
+      signingOut={signingOut}
+    />
+  );
 
   return (
-    <div className="min-h-dvh bg-background text-foreground">
-      <a
-        href="#dashboard-main"
-        className="visually-hidden fixed left-3 top-3 z-50 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow"
-      >
-        Skip to main content
-      </a>
+    <SessionProvider value={{ user, allowedMenus, ...flags, signOut }}>
+      <TooltipProvider>
+        <div
+          className="min-h-dvh bg-background"
+          style={{ ['--sidebar-width' as string]: collapsed ? '68px' : '248px' }}
+        >
+          <a
+            href="#dashboard-main"
+            className="visually-hidden fixed left-3 top-3 z-[60] rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow"
+          >
+            Skip to main content
+          </a>
 
-      <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="lg:hidden"
-              aria-expanded={mobileMenuOpen}
-              aria-controls={navId}
-              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
+          {/* Desktop sidebar */}
+          <aside
+            className={cn(
+              'fixed inset-y-0 left-0 z-30 hidden border-r bg-sidebar transition-[width] duration-200 ease-out lg:block',
+              collapsed ? 'w-[68px]' : 'w-[248px]',
+            )}
+          >
+            {sidebar(false)}
+          </aside>
+
+          {/* Mobile drawer */}
+          <DialogPrimitive.Root open={mobileOpen} onOpenChange={setMobileOpen}>
+            <DialogPrimitive.Portal>
+              <DialogOverlay className="lg:hidden" />
+              <DialogPrimitive.Content
+                aria-describedby={undefined}
+                className="fixed inset-y-0 left-0 z-50 w-[280px] max-w-[85vw] border-r bg-sidebar shadow-overlay focus:outline-none data-[state=open]:animate-slide-in-left lg:hidden"
+              >
+                <DialogPrimitive.Title className="visually-hidden">Navigation</DialogPrimitive.Title>
+                <DialogPrimitive.Close
+                  className="absolute right-3 top-3.5 rounded-md p-1.5 text-muted-foreground hover:bg-accent"
+                  aria-label="Close navigation"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </DialogPrimitive.Close>
+                {sidebar(true)}
+              </DialogPrimitive.Content>
+            </DialogPrimitive.Portal>
+          </DialogPrimitive.Root>
+
+          <div
+            className={cn(
+              'flex min-h-dvh flex-col transition-[padding] duration-200 ease-out',
+              collapsed ? 'lg:pl-[68px]' : 'lg:pl-[248px]',
+            )}
+          >
+            <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b bg-background/85 px-4 backdrop-blur-md supports-[backdrop-filter]:bg-background/75 sm:px-6">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="lg:hidden"
+                aria-label="Open navigation"
+                onClick={() => setMobileOpen(true)}
+              >
+                <Menu className="h-[18px] w-[18px]" aria-hidden="true" />
+              </Button>
+
+              <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
+                <ol className="flex min-w-0 items-center gap-1.5 text-[13px]">
+                  {crumbs.map((crumb, index) => {
+                    const last = index === crumbs.length - 1;
+                    return (
+                      <li
+                        key={`${crumb.label}-${index}`}
+                        className={cn('flex min-w-0 items-center gap-1.5', index === 0 && 'hidden sm:flex')}
+                      >
+                        {index > 0 ? (
+                          <ChevronRight
+                            className={cn('h-3.5 w-3.5 shrink-0 text-muted-foreground/60', index === 1 && 'hidden sm:block')}
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                        {last ? (
+                          <span aria-current="page" className="truncate font-semibold text-foreground">
+                            {crumb.label}
+                          </span>
+                        ) : crumb.href ? (
+                          <Link href={crumb.href} className="truncate text-muted-foreground hover:text-foreground">
+                            {crumb.label}
+                          </Link>
+                        ) : (
+                          <span className="truncate text-muted-foreground">{crumb.label}</span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </nav>
+
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                className="hidden h-8 w-[260px] items-center gap-2 rounded-md border bg-card px-2.5 text-[13px] text-muted-foreground shadow-panel transition-colors hover:border-[hsl(220_14%_80%)] hover:text-foreground md:flex"
+                aria-label="Search pages and actions"
+              >
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="flex-1 text-left">Search…</span>
+                <kbd className="rounded border bg-muted px-1.5 font-sans text-[11px] leading-[18px]">Ctrl K</kbd>
+              </button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="md:hidden"
+                aria-label="Search pages and actions"
+                onClick={() => setPaletteOpen(true)}
+              >
+                <Search className="h-4 w-4" aria-hidden="true" />
+              </Button>
+
+              <NotificationsButton />
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={`Account menu for ${user.fullName}`}
+                    className="flex h-8 items-center gap-2 rounded-full pl-0.5 pr-0.5 transition-colors hover:bg-accent sm:pr-2"
+                  >
+                    <Avatar name={user.fullName} />
+                    <span className="hidden max-w-[140px] truncate text-[13px] font-medium sm:block">
+                      {user.fullName.split(' ')[0]}
+                    </span>
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-60">
+                  <DropdownMenuLabel className="flex items-center gap-2.5">
+                    <Avatar name={user.fullName} size="lg" />
+                    <span className="min-w-0">
+                      <span className="block truncate text-[13px] font-semibold text-foreground">{user.fullName}</span>
+                      <span className="block truncate text-xs">{user.email}</span>
+                    </span>
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => router.push('/settings')}>
+                    <UserRound aria-hidden="true" /> Profile
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => router.push('/settings')}>
+                    <Settings aria-hidden="true" /> Settings
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem tone="danger" disabled={signingOut} onSelect={() => void signOut()}>
+                    <LogOut aria-hidden="true" /> {signingOut ? 'Signing out…' : 'Sign out'}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </header>
+
+            <main
+              id="dashboard-main"
+              tabIndex={-1}
+              className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 focus:outline-none sm:px-6 lg:px-8 lg:py-8"
             >
-              {mobileMenuOpen ? (
-                <X className="h-5 w-5" aria-hidden="true" />
-              ) : (
-                <Menu className="h-5 w-5" aria-hidden="true" />
-              )}
-            </Button>
-
-            <Link
-              href={homeHref}
-              className="flex items-center gap-2.5 font-semibold tracking-tight"
-            >
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <span>SynapRule</span>
-            </Link>
-
-            <Badge variant="outline" className="hidden sm:inline-flex">
-              {user.tenantSlug}
-            </Badge>
+              {children}
+            </main>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-medium leading-none">{user.fullName}</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {ROLE_LABELS[user.role] ?? user.role}
-              </p>
-            </div>
-            <Badge className="hidden md:inline-flex" variant="secondary">
-              {ROLE_LABELS[user.role] ?? user.role}
-            </Badge>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={signingOut}
-              onClick={handleSignOut}
-              aria-label="Sign out"
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">{signingOut ? 'Signing out…' : 'Sign out'}</span>
-            </Button>
-          </div>
+          <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} items={commandItems} />
         </div>
-      </header>
+      </TooltipProvider>
+    </SessionProvider>
+  );
+}
 
-      <div className="mx-auto flex max-w-7xl flex-col lg:flex-row">
-        <aside
+/* ------------------------------------------------------------------------- */
+
+function SidebarContent({
+  user,
+  roleLabel,
+  primary,
+  secondary,
+  pathname,
+  collapsed,
+  onToggleCollapsed,
+  onSignOut,
+  signingOut,
+}: {
+  user: AuthUserDto;
+  roleLabel: string;
+  primary: ShellNavItem[];
+  secondary: ShellNavItem[];
+  pathname: string;
+  collapsed: boolean;
+  onToggleCollapsed?: () => void;
+  onSignOut: () => Promise<void>;
+  signingOut: boolean;
+}) {
+  return (
+    <div className="flex h-full flex-col">
+      <div className={cn('flex h-14 items-center gap-2.5 border-b px-4', collapsed && 'justify-center px-0')}>
+        <LogoMark />
+        {collapsed ? null : (
+          <div className="min-w-0 leading-tight">
+            <p className="text-[15px] font-semibold tracking-[-0.01em]">SynapRule</p>
+            <p className="truncate text-xs text-muted-foreground">{user.tenantSlug}</p>
+          </div>
+        )}
+      </div>
+
+      <nav aria-label="Primary" className="flex-1 overflow-y-auto px-3 py-4">
+        <ul className="space-y-0.5">
+          {primary.map((item) => (
+            <NavLink key={item.key} item={item} pathname={pathname} collapsed={collapsed} />
+          ))}
+        </ul>
+      </nav>
+
+      <div className="space-y-0.5 px-3 pb-2">
+        <ul className="space-y-0.5">
+          {secondary.map((item) => (
+            <NavLink key={item.key} item={item} pathname={pathname} collapsed={collapsed} />
+          ))}
+        </ul>
+        {onToggleCollapsed ? (
+          <Tooltip content="Expand sidebar" side="right" enabled={collapsed}>
+            <button
+              type="button"
+              onClick={onToggleCollapsed}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!collapsed}
+              className={cn(
+                'flex h-9 w-full items-center gap-3 rounded-md px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground',
+                collapsed && 'justify-center px-0',
+              )}
+            >
+              {collapsed ? (
+                <ChevronsRight className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <ChevronsLeft className="h-4 w-4" aria-hidden="true" />
+              )}
+              {collapsed ? null : 'Collapse'}
+            </button>
+          </Tooltip>
+        ) : null}
+      </div>
+
+      <div className={cn('border-t p-3', collapsed && 'px-2')}>
+        <div className={cn('flex items-center gap-2.5 rounded-lg p-1.5', collapsed && 'flex-col p-0')}>
+          <Tooltip content={`${user.fullName} · ${roleLabel}`} side="right" enabled={collapsed}>
+            <span tabIndex={collapsed ? 0 : -1}>
+              <Avatar name={user.fullName} size="lg" />
+            </span>
+          </Tooltip>
+          {collapsed ? null : (
+            <div className="min-w-0 flex-1 leading-tight">
+              <p className="truncate text-[13px] font-medium">{user.fullName}</p>
+              <p className="truncate text-xs text-muted-foreground">{roleLabel}</p>
+            </div>
+          )}
+          <Tooltip content="Sign out" side={collapsed ? 'right' : 'top'}>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Sign out"
+              loading={signingOut}
+              onClick={() => void onSignOut()}
+            >
+              {signingOut ? null : <LogOut className="h-4 w-4" aria-hidden="true" />}
+            </Button>
+          </Tooltip>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NavLink({ item, pathname, collapsed }: { item: ShellNavItem; pathname: string; collapsed: boolean }) {
+  const Icon = SHELL_ICONS[item.key];
+  const current = isCurrentPath(pathname, item.href);
+  return (
+    <li>
+      <Tooltip content={item.label} side="right" enabled={collapsed}>
+        <Link
+          href={item.href}
+          aria-current={current ? 'page' : undefined}
+          aria-label={collapsed ? item.label : undefined}
           className={cn(
-            'border-b bg-card lg:min-h-[calc(100dvh-4rem)] lg:w-64 lg:shrink-0 lg:border-b-0 lg:border-r',
-            mobileMenuOpen ? 'block' : 'hidden lg:block',
+            'group relative flex h-9 items-center gap-3 rounded-md px-2.5 text-[13px] font-medium transition-colors',
+            collapsed && 'justify-center px-0',
+            current
+              ? 'bg-card text-foreground shadow-[0_1px_2px_rgb(15_27_45/0.06),0_0_0_1px_hsl(var(--border))]'
+              : 'text-muted-foreground hover:bg-[hsl(220_18%_92%)] hover:text-foreground',
           )}
         >
-          <nav id={navId} aria-label="Primary" className="p-4">
-            <ul className="space-y-1.5">
-              {navItems.map((item) => {
-                const Icon = NAV_ICONS[item.key];
-                const isCurrent =
-                  pathname === item.href ||
-                  (item.href !== '/' && pathname.startsWith(`${item.href}/`));
+          {current ? (
+            <span
+              aria-hidden="true"
+              className="absolute -left-3 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-primary"
+            />
+          ) : null}
+          <Icon
+            className={cn('h-4 w-4 shrink-0', current ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground')}
+            aria-hidden="true"
+          />
+          {collapsed ? null : <span className="truncate">{item.label}</span>}
+        </Link>
+      </Tooltip>
+    </li>
+  );
+}
 
-                return (
-                  <li key={item.key}>
-                    <Link
-                      href={item.href}
-                      aria-current={isCurrent ? 'page' : undefined}
-                      className={cn(
-                        'flex min-h-11 items-center gap-3 rounded-md border-l-4 px-3 py-2 text-sm font-medium transition-colors',
-                        isCurrent
-                          ? 'border-primary bg-primary/10 text-primary'
-                          : 'border-transparent text-muted-foreground hover:bg-accent hover:text-foreground',
-                      )}
-                    >
-                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span className="flex-1">{item.label}</span>
-                      {isCurrent ? (
-                        <span className="text-[11px] font-semibold uppercase tracking-wide">
-                          Active
-                        </span>
-                      ) : null}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
-        </aside>
+export function Avatar({ name, size = 'md' }: { name: string; size?: 'md' | 'lg' }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'flex shrink-0 items-center justify-center rounded-full bg-[hsl(230_45%_92%)] font-semibold text-[hsl(230_50%_38%)]',
+        size === 'md' ? 'h-7 w-7 text-[11px]' : 'h-8 w-8 text-xs',
+      )}
+    >
+      {initials(name)}
+    </span>
+  );
+}
 
-        <main id="dashboard-main" tabIndex={-1} className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
-          {children}
-        </main>
+function NotificationsButton() {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="icon-sm" aria-label="Notifications">
+          <Bell className="h-4 w-4" aria-hidden="true" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-80">
+        <div className="flex items-center justify-between border-b px-4 py-3">
+          <p className="text-[13px] font-semibold">Notifications</p>
+        </div>
+        <div className="flex flex-col items-center px-6 py-8 text-center">
+          <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg border bg-muted/50">
+            <Bell className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          </div>
+          <p className="text-[13px] font-medium">You&apos;re all caught up</p>
+          <p className="mt-1 text-xs leading-4 text-muted-foreground">
+            Escalations and ingestion alerts will appear here once the notification service is enabled.
+          </p>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function ShellSkeleton() {
+  return (
+    <div className="min-h-dvh bg-background" role="status" aria-label="Loading workspace">
+      <aside className="fixed inset-y-0 left-0 hidden w-[248px] border-r bg-sidebar p-4 lg:block">
+        <div className="flex items-center gap-2.5">
+          <LogoMark />
+          <Skeleton className="h-4 w-24" />
+        </div>
+        <div className="mt-8 space-y-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-7 w-full" />
+          ))}
+        </div>
+      </aside>
+      <div className="lg:pl-[248px]">
+        <div className="flex h-14 items-center border-b px-6">
+          <Skeleton className="h-4 w-40" />
+        </div>
+        <div className="mx-auto max-w-[1320px] space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+          <Skeleton className="h-7 w-64" />
+          <Skeleton className="h-24 w-full rounded-xl" />
+          <Skeleton className="h-72 w-full rounded-xl" />
+        </div>
       </div>
     </div>
   );
