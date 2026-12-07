@@ -84,6 +84,102 @@ All notable changes to SynapRule will be documented in this file.
   - Typed in-process `DomainEvent` contracts, `DomainEventBusPort`, `createDomainEvent`, and `mapDomainEventToLedgerEventType` in `packages/shared/src/events/index.ts`.
   - Vitest unit tests covering enums, `json-logic-js` validation/evaluation, Zod DTOs, and domain events (`packages/shared/tests/*.test.ts`).
 - Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) with `packages/shared` status.
+## [0.2.9-ai-minilm-reranker] - 2026-12-07
+
+### Changed (`services/ai` — default re-ranker, ADR-007 update 3)
+- Default `RERANK_MODEL` switched from `BAAI/bge-reranker-v2-m3` to `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` (`config.py`, `docker-compose.yml`, `.env.example`). `/retrieve` is now p50 0.32 s / p95 0.42 s instead of 3.15 s / 4.0 s, and container RAM is ~1 GiB instead of ~2.8 GiB. Recall@5 is unchanged (EN 1.000, UR 0.978, Roman-Urdu 0.992; `PR-07` pass).
+- `RETRIEVE_SCORE_THRESHOLD` default changed from `0.0005` to `0.05` for the new model's score scale: 100% of off-topic queries rejected, 97% of valid queries accepted.
+- Tests, `services/ai/README.md`, `docs/EVALUATION.md` and ADR-007 updated.
+
+### Known issue
+- About 3% of valid Urdu/Roman-Urdu questions (mostly multi-clause ones) are declined as out of scope, and MRR is about 0.02 lower than with bge-reranker.
+
+## [0.2.8-ai-rerank-budget] - 2026-12-07
+
+### Changed (`services/ai` — re-ranker latency budget, ADR-007 update 2)
+- `RERANK_MAX_CANDIDATES` default lowered from `20` to `5` (`config.py`, `docker-compose.yml`, `.env.example`). `/retrieve` on the dev laptop is now p50 3.15 s / p95 4.0 s instead of ~11 s. Recall@5 is EN 1.000, UR 0.978 and Roman-Urdu 0.992, so `PR-07` still passes.
+- `RETRIEVE_SCORE_THRESHOLD` default changed from `0.001` to `0.0005`. With 5 candidates, one valid Roman-Urdu query scores 0.0009; off-topic queries stay at or below 0.0003.
+- `_load_cross_encoder` forces a sigmoid (`default_activation_function=nn.Sigmoid()`), so re-rankers that ship an Identity activation (such as the mMARCO MiniLM family) also return `0..1` scores. bge-reranker scores are unchanged.
+- `docs/EVALUATION.md` §5: benchmark of the smaller `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` re-ranker (p95 0.37 s, PR-07 pass, best threshold 0.05). The default model is not changed yet.
+- `services/ai/README.md` and `docs/EVALUATION.md` updated with the new defaults and latency. The README now notes that the re-rank pool is `max(RERANK_MAX_CANDIDATES, top_k)`.
+
+### Known issue
+- `PR-06` (3 s p95 for a full AI check) is still not met on CPU: `/retrieve` alone is 4.0 s at p95, and ~4.5 s for coaching calls with `top_k = 8`.
+
+## [0.2.7-ai-live-eval] - 2026-12-06
+
+### Added (`services/ai` — Docker live test, retrieval benchmark, pipeline tests, API contract)
+- `services/ai/.dockerignore`; the `Dockerfile` installs CPU-only PyTorch first (image 2.26 GB, no CUDA wheels) and copies `eval/`.
+- `docker-compose.yml` and `.env.example`: `RERANK_MODEL`, `RRF_K`, `RERANK_MAX_CANDIDATES`, `RETRIEVE_TOP_K`, `RETRIEVE_SCORE_THRESHOLD`, `MAX_UPLOAD_BYTES`.
+- `GET /health` also returns `rerank_model` and `retrieve_score_threshold`.
+- `services/ai/eval/run_retrieval_eval.py`: an RQ1/RQ4 benchmark. It runs in-memory BM25 ('simple', OR semantics) plus e5 dense search, then `POST /retrieve`. It reports Recall@3/5, Hit@5 and MRR per stage and language, the PR-07 verdict, a threshold sweep and CPU latency. `--from-json` re-analyses saved runs.
+- `services/ai/eval/out-of-scope-queries.json`: 12 trilingual FR-5.7 negative queries.
+- `services/ai/tests/fakes.py`, `test_pipeline_e2e.py` and `test_eval_runner.py`, plus new DOCX-table, whitespace and two-column-PDF cases in `test_parse.py` (42 tests passing).
+- `services/ai/README.md`: the integration contract for `apps/api`. `docs/EVALUATION.md`: live benchmark results.
+
+### Changed
+- `RETRIEVE_SCORE_THRESHOLD` default changed from `0.50` to `0.001` after live tuning. At 0.50, 53% of valid Roman-Urdu queries were declined; at 0.001, all golden queries are accepted and all off-topic queries rejected. ADR-007 carries an update note.
+
+### Known issue
+- On the dev laptop, `POST /retrieve` with `BAAI/bge-reranker-v2-m3` takes ~0.5 s per candidate (p50 11 s for 17 candidates), over the `PR-06` budget of 3 s. A re-ranker or candidate-count decision is pending.
+
+## [0.2.6-ai-retrieve] - 2026-12-06
+
+### Added (`services/ai` — Hybrid Retrieval & Re-Ranking Endpoint + `ADR-007`)
+- `docs/DECISIONS.md`: Recorded **ADR-007** standardizing on **`BAAI/bge-reranker-v2-m3`** via `sentence_transformers.CrossEncoder` (`device="cpu"`, `trust_remote_code=False`, default `Sigmoid` `[0, 1]` scores aligned with SRDS `Algorithm 2` `sRet`), preserving existing `ADR-006` (Audit Ledger Chaining).
+- `services/ai/app/config.py`: Added configurable retrieval settings (`RERANK_MODEL="BAAI/bge-reranker-v2-m3"`, `RERANK_BATCH_SIZE=16`, `RRF_K=60`, `RERANK_MAX_CANDIDATES=20`, `RETRIEVE_TOP_K=5`, `RETRIEVE_SCORE_THRESHOLD=0.50`).
+- `services/ai/app/schemas.py`: Added `RetrieveCandidate`, `RetrieveRequest`, `RetrievedClause`, and `RetrieveResponse` with validation ensuring each candidate carries at least one `keyword_rank` or `vector_rank`.
+- `services/ai/app/services/retriever.py`: Implemented `reciprocal_rank_fusion` (merging split/duplicate candidate entries per `clause_id` using min rank per modality) and `RetrievalService` with lazy singleton CPU `CrossEncoder` loading, batched scoring, `top_k` ranking, and `FR-5.7` `in_scope` threshold evaluation.
+- `services/ai/app/routers/retrieve.py` & `services/ai/app/main.py`: Added and registered `POST /retrieve`.
+- `services/ai/tests/test_retrieve.py`: Added 5 mocked unit/API tests covering RRF fusion/deduplication, lazy CPU singleton initialization (`trust_remote_code=False`), batching, `top_k` re-ranking, `in_scope` vs out-of-scope thresholds (`FR-5.7`), empty candidate handling, and payload validation.
+- `docs/PROGRESS.md`: Updated Phase 0 status and marked `FR-1.4`, `FR-1.5`, and `FR-5.7` as `In progress`.
+
+## [0.2.5-eval-golden-queries] - 2026-12-06
+
+### Added (`services/ai` — Multilingual Golden Eval Query Sets)
+- `services/ai/eval/demo-bank-golden-queries.json`: Added 30 trilingual (`en`, `ur`, `roman_ur`) evaluation queries (`DB-Q01`–`DB-Q30`, 90 language variants) mapped to `expected_section_nos` covering all 17 clauses (`1.1`–`6.2`) of the **Demo Bank** AML/KYC Policy Pack.
+- `services/ai/eval/demo-law-firm-golden-queries.json`: Added 30 trilingual (`en`, `ur`, `roman_ur`) evaluation queries (`DL-Q01`–`DL-Q30`, 90 language variants) mapped to `expected_section_nos` covering all 17 clauses (`1.1`–`6.2`) of the **Demo Law Firm** Conflict-of-Interest Policy Pack.
+- `services/ai/tests/test_eval_dataset.py`: Added schema, Urdu/Latin script, 100% policy clause coverage, referential integrity (against `POST /parse`), and zero-PII validation tests for both golden query datasets.
+- `docs/PROGRESS.md`: Recorded multilingual golden eval query sets under Phase 0 Setup Status.
+
+## [0.2.4-fixture-wrap] - 2026-12-06
+
+### Fixed (`services/ai` — PDF Fixture Typography)
+- `services/ai/tests/fixtures/sample_policy.pdf`: Wrapped clause `3.4.1` on page 2 within 72pt horizontal margins (`max_x1 = 500.5pt <= 595.0pt`) with bold section headings so the PDF renders without right-edge clipping in viewers while preserving identical parsed clauses.
+
+## [0.2.3-policy-packs] - 2026-12-06
+
+### Added (`services/ai` — Synthetic Demo Policy Packs)
+- `services/ai/tests/fixtures/policy-packs/demo-bank/demo-bank-aml-kyc-policy.{docx,pdf}`: Created synthetic (no real PII, SRDS Section 2.2.1) Banking AML/KYC policy pack for **Demo Bank** across 6 top-level sections and 17 hierarchical clauses (`1.1`–`6.2`) covering KYC/CNIC format (`#####-#######-#`), PII masking, beneficial ownership (`25 percent`), PEP/EDD (`48 hours`), `PKR 500,000` source-of-funds, `PKR 2,000,000` CTR limits, structuring, tipping-off prohibition, multilingual disclosures, and human MLRO/Compliance Officer final verdicts.
+- `services/ai/tests/fixtures/policy-packs/demo-law-firm/demo-law-firm-conflict-of-interest-policy.{docx,pdf}`: Created synthetic (no real PII, SRDS Section 2.2.1) Legal Conflict-of-Interest policy pack for **Demo Law Firm** across 6 top-level sections and 17 hierarchical clauses (`1.1`–`6.2`) covering pre-intake searches, direct adversity, former client matters, lateral hire screening (`5 business days`), unwaivable litigation conflicts, Ethical Walls (`24 hours`), unmasked PII/privilege protection, retainer escrow segregation, and Ethics Partner oversight (`7 years` retention).
+- `services/ai/tests/test_policy_packs.py`: Added 6 parameterized tests verifying HTTP 200 parsing via `POST /parse`, exact hierarchical clause numbering (`1.1`–`6.2`), DOCX/PDF structural parity across all 17 clauses per pack, and zero real PII patterns (`SF-08`/`SE-05`).
+- `docs/PROGRESS.md`: Recorded synthetic Policy Packs completion and test status under Phase 0 Setup Status.
+
+## [0.2.2-ai-parse] - 2026-12-05
+
+### Added (`services/ai` — Document Parsing Endpoint)
+- `services/ai/app/services/parser.py`: Implemented `validate_file_type`, `_extract_pdf_lines` (`PyMuPDF`), `_extract_docx_lines` (`python-docx`, iterating paragraphs and tables in body order), `_match_section_line`, `_split_heading_and_body`, `split_into_clauses`, and `parse_document_bytes` to split policy documents into ordered clause chunks preserving `section_no`, `heading`, `body`, and `order` (`1`, `1.2`, `3.4.1`, `Section X.Y` hierarchy while guarding numeric body phrases and stripping page footers).
+- `services/ai/app/routers/parse.py`: Added `POST /parse` accepting `.pdf` and `.docx` multipart uploads streamed up to `MAX_UPLOAD_BYTES` (default 50 MB), returning HTTP `415` on unsupported file types, `413` on oversized uploads, and `422` on empty, corrupt, or textless files.
+- `services/ai/app/schemas.py` & `services/ai/app/config.py`: Added `DocumentKind`, `ParsedClause`, `ParseResponse`, and `MAX_UPLOAD_BYTES` (`50 * 1024 * 1024`).
+- `services/ai/pyproject.toml`: Added `python-multipart` and constrained `pymupdf>=1.25.0,<1.26.0`.
+- `services/ai/tests/fixtures/` & `services/ai/tests/test_parse.py`: Added synthetic fixtures (`sample_policy.docx`, `sample_policy.pdf`, `invalid_sample.txt`) and 6 API/unit tests covering hierarchical numbering, unsupported file rejection, spoofed/corrupt/empty handling, and 50 MB size limit enforcement.
+- `docs/PROGRESS.md`: Marked `FR-1.2` as `Tested`, `FR-1.1` as `In progress`, and recorded Phase 0 `POST /parse` completion.
+
+## [0.2.1-ai-embed] - 2026-12-05
+### Added
+- Implemented `services/ai` embedding service and `POST /embed` endpoint on branch `hamza/ai-service`:
+  - Added configurable `EMBEDDING_BATCH_SIZE` (`32` default) in [`services/ai/app/config.py`](services/ai/app/config.py).
+  - Implemented `EmbeddingService`, `get_embedding_service`, `reset_embedding_service`, `format_prefixed_texts`, and thread-safe lazy CPU singleton loading for `intfloat/multilingual-e5-small` with mandatory `"query: "` / `"passage: "` prefixes, batch chunking, dimension checks, and L2-normalized 384-dim output in [`services/ai/app/services/embeddings.py`](services/ai/app/services/embeddings.py).
+  - Added `EmbedRequest` (`texts[]`, `input_type: "query" | "passage"`) and `EmbedResponse` in [`services/ai/app/schemas.py`](services/ai/app/schemas.py), implemented `POST /embed` in [`services/ai/app/routers/embed.py`](services/ai/app/routers/embed.py), and registered it in [`services/ai/app/main.py`](services/ai/app/main.py).
+  - Added 6 mocked unit and endpoint tests in [`services/ai/tests/test_embeddings.py`](services/ai/tests/test_embeddings.py); verified `ruff check .`, `ruff format --check .` (`14 files already formatted`), and `pytest -v` (`9 passed` across `test_embeddings.py` and `test_health.py`).
+
+## [0.2.0-ai-health] - 2026-12-05
+### Added
+- Implemented Python AI microservice (`services/ai`) base configuration and health endpoint on branch `hamza/ai-service`:
+  - Implemented `Settings` and `get_settings` in [`services/ai/app/config.py`](services/ai/app/config.py) using `pydantic-settings` (`SERVICE_NAME`, `APP_VERSION`, `EMBEDDING_MODEL="intfloat/multilingual-e5-small"`, `EMBEDDING_DIM=384` with positive/non-empty validation).
+  - Implemented [`services/ai/app/schemas.py`](services/ai/app/schemas.py) (`HealthResponse`), [`services/ai/app/routers/health.py`](services/ai/app/routers/health.py) (`GET /health`), and [`services/ai/app/main.py`](services/ai/app/main.py) (`create_app()` FastAPI factory and router registration).
+  - Configured `[tool.pytest.ini_options]` and `[tool.setuptools.packages.find]` in [`services/ai/pyproject.toml`](services/ai/pyproject.toml) alongside [`services/ai/ruff.toml`](services/ai/ruff.toml), and added 3 unit/endpoint tests in [`services/ai/tests/test_health.py`](services/ai/tests/test_health.py).
+  - Verified clean lint/formatting (`ruff check .`, `ruff format --check .`) and tests (`pytest -v` — 3 passed) in Python 3.11.
 
 ## [0.1.3-docs] - 2026-12-05
 ### Changed

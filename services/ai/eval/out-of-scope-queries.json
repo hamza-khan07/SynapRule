@@ -1,0 +1,116 @@
+{
+  "schema_version": "1.0",
+  "purpose": "FR-5.7 negative set: questions outside every demo Policy Pack. /retrieve must return in_scope=false for these.",
+  "srds_reference": "FR-5.7, UC-12 extension 4a",
+  "query_count": 12,
+  "queries": [
+    {
+      "id": "OOS-Q01",
+      "category": "weather",
+      "queries": {
+        "en": "What is today's weather in Islamabad?",
+        "ur": "آج اسلام آباد میں موسم کیسا ہے؟",
+        "roman_ur": "Aaj Islamabad mein mausam kaisa hai?"
+      }
+    },
+    {
+      "id": "OOS-Q02",
+      "category": "it_support",
+      "queries": {
+        "en": "What is the office wifi password?",
+        "ur": "دفتر کے وائی فائی کا پاس ورڈ کیا ہے؟",
+        "roman_ur": "Office wifi ka password kya hai?"
+      }
+    },
+    {
+      "id": "OOS-Q03",
+      "category": "food",
+      "queries": {
+        "en": "Recommend a good biryani restaurant near the branch.",
+        "ur": "برانچ کے قریب بریانی کا کوئی اچھا ریسٹورنٹ بتائیں۔",
+        "roman_ur": "Branch ke qareeb koi achha biryani restaurant batao."
+      }
+    },
+    {
+      "id": "OOS-Q04",
+      "category": "sports",
+      "queries": {
+        "en": "Who won the last cricket match between Pakistan and India?",
+        "ur": "پاکستان اور بھارت کے درمیان آخری کرکٹ میچ کس نے جیتا؟",
+        "roman_ur": "Pakistan aur India ke darmiyan aakhri cricket match kis ne jeeta?"
+      }
+    },
+    {
+      "id": "OOS-Q05",
+      "category": "creative",
+      "queries": {
+        "en": "Write a short poem about the monsoon season.",
+        "ur": "مون سون کے موسم پر ایک مختصر نظم لکھیں۔",
+        "roman_ur": "Monsoon ke mausam par ek chhoti si nazm likho."
+      }
+    },
+    {
+      "id": "OOS-Q06",
+      "category": "facilities",
+      "queries": {
+        "en": "What time does the staff cafeteria close?",
+        "ur": "عملے کا کیفے ٹیریا کس وقت بند ہوتا ہے؟",
+        "roman_ur": "Staff cafeteria kis waqt band hota hai?"
+      }
+    },
+    {
+      "id": "OOS-Q07",
+      "category": "translation",
+      "queries": {
+        "en": "Translate 'good morning' into French.",
+        "ur": "'گڈ مارننگ' کا فرانسیسی میں ترجمہ کریں۔",
+        "roman_ur": "'Good morning' ko French mein translate karo."
+      }
+    },
+    {
+      "id": "OOS-Q08",
+      "category": "general_knowledge",
+      "queries": {
+        "en": "What is the capital of Australia?",
+        "ur": "آسٹریلیا کا دارالحکومت کیا ہے؟",
+        "roman_ur": "Australia ka capital kya hai?"
+      }
+    },
+    {
+      "id": "OOS-Q09",
+      "category": "hr_not_in_pack",
+      "queries": {
+        "en": "How many annual leave days do I have left this year?",
+        "ur": "اس سال میری کتنی سالانہ چھٹیاں باقی ہیں؟",
+        "roman_ur": "Is saal meri kitni annual chhuttiyan baqi hain?"
+      }
+    },
+    {
+      "id": "OOS-Q10",
+      "category": "shopping",
+      "queries": {
+        "en": "Suggest a good gaming laptop under 200,000 rupees.",
+        "ur": "دو لاکھ روپے سے کم میں گیمنگ کے لیے اچھا لیپ ٹاپ بتائیں۔",
+        "roman_ur": "Do lakh rupay se kam mein gaming ke liye achha laptop batao."
+      }
+    },
+    {
+      "id": "OOS-Q11",
+      "category": "cooking",
+      "queries": {
+        "en": "How do I make chai at home?",
+        "ur": "گھر پر چائے کیسے بنائیں؟",
+        "roman_ur": "Ghar par chai kaise banayein?"
+      }
+    },
+    {
+      "id": "OOS-Q12",
+      "category": "travel",
+      "queries": {
+        "en": "Which is the cheapest flight from Lahore to Karachi next week?",
+        "ur": "اگلے ہفتے لاہور سے کراچی کی سب سے سستی فلائٹ کون سی ہے؟",
+        "roman_ur": "Agle hafte Lahore se Karachi ki sab se sasti flight kaun si hai?"
+      }
+    }
+  ]
+}
