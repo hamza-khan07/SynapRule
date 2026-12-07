@@ -84,6 +84,7 @@ All notable changes to SynapRule will be documented in this file.
   - Typed in-process `DomainEvent` contracts, `DomainEventBusPort`, `createDomainEvent`, and `mapDomainEventToLedgerEventType` in `packages/shared/src/events/index.ts`.
   - Vitest unit tests covering enums, `json-logic-js` validation/evaluation, Zod DTOs, and domain events (`packages/shared/tests/*.test.ts`).
 - Updated [`docs/PROGRESS.md`](docs/PROGRESS.md) with `packages/shared` status.
+
 ## [0.2.9-ai-minilm-reranker] - 2026-12-07
 
 ### Changed (`services/ai` — default re-ranker, ADR-007 update 3)
