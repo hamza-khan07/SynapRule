@@ -8,6 +8,7 @@ import {
   SubmissionStatus,
   type CitationDto,
   type CoachingCheckResponse,
+  type CoachingCheckSummaryDto,
   type FlagDto,
 } from '@synaprule/shared';
 import { withTenantTransaction, type TenantDbOptions } from '../../shared/db/prisma.js';
@@ -49,19 +50,6 @@ export interface SaveCoachingCheckInput {
   advisoryNotice: string;
 }
 
-export interface OversightFlagRecord {
-  flagId: string;
-  tenantId: string;
-  coachingCheckId: string;
-  submissionId: string;
-  submissionOwnerId: string;
-  severity: Severity;
-  status: FlagStatus;
-  reason: string;
-  nonOverridable: boolean;
-  overrideJustification: string | null;
-}
-
 export interface CoachingRepository {
   findByIdempotencyKey(
     tenantId: string,
@@ -74,28 +62,10 @@ export interface CoachingRepository {
     buildAdvisoryNotice: (language: Language) => string,
   ): Promise<CoachingCheckResponse | null>;
   saveCheckResult(input: SaveCoachingCheckInput): Promise<CoachingCheckResponse>;
-  getFlagForOversight?(tenantId: string, flagId: string): Promise<OversightFlagRecord | null>;
-  updateFlagOverrideOutcome?(
+  listChecks?(
     tenantId: string,
-    input: {
-      flagId: string;
-      submissionId: string;
-      flagStatus: FlagStatus;
-      submissionStatus: SubmissionStatus;
-      justification: string;
-      actorUserId: string;
-      overriddenAt: Date;
-    },
-  ): Promise<void>;
-  applyVerdictOutcome?(
-    tenantId: string,
-    input: {
-      flagId: string;
-      submissionId: string;
-      flagStatus: FlagStatus;
-      submissionStatus: SubmissionStatus;
-    },
-  ): Promise<void>;
+    options: { userId?: string; limit?: number },
+  ): Promise<CoachingCheckSummaryDto[]>;
 }
 
 function mapFlagRow(row: {
@@ -366,104 +336,45 @@ export class PrismaCoachingRepository implements CoachingRepository {
     );
   }
 
-  public async getFlagForOversight(
+  public async listChecks(
     tenantId: string,
-    flagId: string,
-  ): Promise<OversightFlagRecord | null> {
+    options: { userId?: string; limit?: number } = {},
+  ): Promise<CoachingCheckSummaryDto[]> {
+    const take = Math.min(100, Math.max(1, options.limit ?? 20));
     return withTenantTransaction(
       this.prisma,
       tenantId,
       async (tx) => {
-        const row = await tx.flag.findUnique({
-          where: { id: flagId },
+        const rows = await tx.coachingCheck.findMany({
+          where: options.userId ? { submission: { userId: options.userId } } : undefined,
+          orderBy: { createdAt: 'desc' },
+          take,
           include: {
-            coachingCheck: {
+            submission: {
               select: {
-                submissionId: true,
-                submission: {
-                  select: {
-                    userId: true,
-                  },
-                },
+                id: true,
+                taskType: true,
+                status: true,
               },
+            },
+            _count: {
+              select: { flags: true },
             },
           },
         });
-        if (!row) {
-          return null;
-        }
-        return {
-          flagId: row.id,
-          tenantId: row.tenantId,
-          coachingCheckId: row.coachingCheckId,
-          submissionId: row.coachingCheck.submissionId,
-          submissionOwnerId: row.coachingCheck.submission.userId,
-          severity: row.severity as Severity,
-          status: row.status as FlagStatus,
-          reason: row.reason,
-          nonOverridable: row.nonOverridable,
-          overrideJustification: row.overrideJustification,
-        };
-      },
-      this.dbOptions,
-    );
-  }
 
-  public async updateFlagOverrideOutcome(
-    tenantId: string,
-    input: {
-      flagId: string;
-      submissionId: string;
-      flagStatus: FlagStatus;
-      submissionStatus: SubmissionStatus;
-      justification: string;
-      actorUserId: string;
-      overriddenAt: Date;
-    },
-  ): Promise<void> {
-    await withTenantTransaction(
-      this.prisma,
-      tenantId,
-      async (tx) => {
-        await tx.flag.update({
-          where: { id: input.flagId },
-          data: {
-            status: input.flagStatus,
-            overrideJustification: input.justification,
-            overriddenById: input.actorUserId,
-            overriddenAt: input.overriddenAt,
-          },
-        });
-        await tx.submission.update({
-          where: { id: input.submissionId },
-          data: { status: input.submissionStatus },
-        });
-      },
-      this.dbOptions,
-    );
-  }
-
-  public async applyVerdictOutcome(
-    tenantId: string,
-    input: {
-      flagId: string;
-      submissionId: string;
-      flagStatus: FlagStatus;
-      submissionStatus: SubmissionStatus;
-    },
-  ): Promise<void> {
-    await withTenantTransaction(
-      this.prisma,
-      tenantId,
-      async (tx) => {
-        await tx.flag.update({
-          where: { id: input.flagId },
-          data: { status: input.flagStatus },
-        });
-        await tx.submission.update({
-          where: { id: input.submissionId },
-          data: { status: input.submissionStatus },
-        });
+        return rows.map((row) => ({
+          checkId: row.id,
+          submissionId: row.submissionId,
+          taskType: row.submission.taskType,
+          submissionStatus: row.submission.status as SubmissionStatus,
+          checkStatus: row.status as CheckStatus,
+          tierUsed: row.tierUsed as ModelTier,
+          confidence: row.confidence,
+          abstained: row.abstained,
+          flagCount: row._count.flags,
+          createdAt: row.createdAt.toISOString(),
+        }));
       },
       this.dbOptions,
     );

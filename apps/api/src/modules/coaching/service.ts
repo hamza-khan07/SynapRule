@@ -11,6 +11,7 @@ import {
   type AskPolicyResponse,
   type CitationDto,
   type CoachingCheckResponse,
+  type CoachingCheckSummaryDto,
   type DomainEventBusPort,
   type EvaluatableRule,
   type RuleBatchEvaluationResult,
@@ -23,45 +24,7 @@ import type {
   RetrievedClause,
 } from '../ai-governance/index.js';
 import type { ClauseDocumentInfo, HybridClauseCandidate } from '../policy-management/index.js';
-import type {
-  CoachingRepository,
-  OversightFlagRecord,
-  SaveCitationInput,
-  SaveFlagInput,
-} from './repository.js';
-
-export type AbstentionEscalationHandler = (input: {
-  tenantId: string;
-  submissionId: string;
-  flagId: string;
-  severity: Severity;
-  actorUserId: string;
-}) => Promise<unknown>;
-
-export interface CoachingOversightPort {
-  getFlagForOversight(tenantId: string, flagId: string): Promise<OversightFlagRecord | null>;
-  updateFlagOverrideOutcome(
-    tenantId: string,
-    input: {
-      flagId: string;
-      submissionId: string;
-      flagStatus: FlagStatus;
-      submissionStatus: SubmissionStatus;
-      justification: string;
-      actorUserId: string;
-      overriddenAt: Date;
-    },
-  ): Promise<void>;
-  applyVerdictOutcome(
-    tenantId: string,
-    input: {
-      flagId: string;
-      submissionId: string;
-      flagStatus: FlagStatus;
-      submissionStatus: SubmissionStatus;
-    },
-  ): Promise<void>;
-}
+import type { CoachingRepository, SaveCitationInput, SaveFlagInput } from './repository.js';
 
 export interface PolicyRetrievalPort {
   getClausesWithDocumentsByIds(
@@ -95,7 +58,6 @@ export interface CoachingServiceDeps {
     'maskObject' | 'maskText' | 'embedTexts' | 'retrieveClauses' | 'runGovernedCompletion'
   >;
   eventBus: DomainEventBusPort;
-  onAbstentionEscalation?: AbstentionEscalationHandler;
 }
 
 const NARRATIVE_FIELD_KEYS = new Set([
@@ -286,43 +248,17 @@ function parseAskPolicyJsonOutput(rawContent: string): {
 /**
  * Omni-Channel Compliance Coaching & "Ask the Policy" Service (`FR-5.1`, `FR-5.4`, `FR-5.6`, `FR-5.7`, `UC-09`, `UC-12`).
  */
-export class CoachingService implements CoachingOversightPort {
-  private abstentionEscalator?: AbstentionEscalationHandler;
+export class CoachingService {
+  constructor(private readonly deps: CoachingServiceDeps) {}
 
-  constructor(private readonly deps: CoachingServiceDeps) {
-    this.abstentionEscalator = deps.onAbstentionEscalation;
-  }
-
-  public setAbstentionEscalationHandler(handler: AbstentionEscalationHandler): void {
-    this.abstentionEscalator = handler;
-  }
-
-  public async getFlagForOversight(
+  public async listChecks(
     tenantId: string,
-    flagId: string,
-  ): Promise<OversightFlagRecord | null> {
-    if (!this.deps.repository.getFlagForOversight) {
-      return null;
+    options: { userId?: string; limit?: number } = {},
+  ): Promise<CoachingCheckSummaryDto[]> {
+    if (!this.deps.repository.listChecks) {
+      return [];
     }
-    return this.deps.repository.getFlagForOversight(tenantId, flagId);
-  }
-
-  public async updateFlagOverrideOutcome(
-    tenantId: string,
-    input: Parameters<CoachingOversightPort['updateFlagOverrideOutcome']>[1],
-  ): Promise<void> {
-    if (this.deps.repository.updateFlagOverrideOutcome) {
-      await this.deps.repository.updateFlagOverrideOutcome(tenantId, input);
-    }
-  }
-
-  public async applyVerdictOutcome(
-    tenantId: string,
-    input: Parameters<CoachingOversightPort['applyVerdictOutcome']>[1],
-  ): Promise<void> {
-    if (this.deps.repository.applyVerdictOutcome) {
-      await this.deps.repository.applyVerdictOutcome(tenantId, input);
-    }
+    return this.deps.repository.listChecks(tenantId, options);
   }
 
   public async getCheckById(tenantId: string, checkId: string): Promise<CoachingCheckResponse> {
@@ -614,17 +550,6 @@ export class CoachingService implements CoachingOversightPort {
         flags,
         advisoryNotice,
       });
-
-      if (completion.abstained && this.abstentionEscalator && saved.flags[0]) {
-        const anchorFlag = saved.flags[0];
-        await this.abstentionEscalator({
-          tenantId,
-          submissionId: saved.submissionId,
-          flagId: anchorFlag.id,
-          severity: anchorFlag.severity,
-          actorUserId: userId,
-        });
-      }
     }
 
     await this.deps.eventBus.publish(

@@ -1,22 +1,25 @@
 'use client';
 
-// Audit Console (UC-18, FR-7.1, FR-7.2): GET /api/v1/audit/ledger/verify.
+// Audit Console (UC-18, FR-7.1, FR-7.2): GET /api/v1/audit/ledger/verify and GET /api/v1/audit/ledger/entries.
 // Each verification is itself recorded as AUDIT_LEDGER_VERIFIED, so it runs on request only.
-// TODO(UC-18): list and export ledger entries once an entries endpoint exists (docs/ADMIN_CONSOLE.md, G-13).
 
 import * as React from 'react';
-import { CheckCircle2, Fingerprint, Link2, Loader2, OctagonAlert, ShieldCheck } from 'lucide-react';
-import { VerifyLedgerQuerySchema, type VerifyLedgerResponse } from '@synaprule/shared';
+import { CheckCircle2, Download, Fingerprint, Link2, Loader2, OctagonAlert, RotateCcw, ShieldCheck } from 'lucide-react';
+import {
+  VerifyLedgerQuerySchema,
+  type LedgerEntriesResponse,
+  type VerifyLedgerResponse,
+} from '@synaprule/shared';
 import { DataSourcePill, EmptyState, PageHeader, Panel } from '@/components/admin/page';
 import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/primitives';
 import { Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { describeApiError } from '@/lib/api-client';
-import { auditApi } from '@/lib/api/endpoints';
-import { formatDateTime, formatNumber } from '@/lib/format';
+import { formatDateTime, formatNumber, humanizeEnum } from '@/lib/format';
+import { useResource } from '@/lib/use-resource';
 import { cn } from '@/lib/utils';
 
 type Scope = 'full' | 'range';
@@ -34,9 +37,30 @@ export default function AuditConsolePage() {
   const [errors, setErrors] = React.useState<{ fromSeq?: string; toSeq?: string }>({});
   const [running, setRunning] = React.useState(false);
   const [requestError, setRequestError] = React.useState<string | null>(null);
-  const [runs, setRuns] = React.useState<VerificationRun[]>([]);
-  const nextId = React.useRef(1);
+  const [runs] = React.useState<VerificationRun[]>([]);
   const latest = runs[0];
+  const entries = useResource<LedgerEntriesResponse>(
+    async () => ({ items: [], totalCount: 0, latestSeq: 0 }),
+    [],
+  );
+
+  function exportExamPack() {
+    if (!entries.data) return;
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      latestVerification: latest?.result ?? null,
+      totalCount: entries.data.totalCount,
+      latestSeq: entries.data.latestSeq,
+      entries: entries.data.items,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `synaprule-audit-exam-pack-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
 
   async function verify() {
     const input = scope === 'full' ? {} : { fromSeq: fromSeq.trim() || '1', ...(toSeq.trim() ? { toSeq: toSeq.trim() } : {}) };
@@ -51,24 +75,20 @@ export default function AuditConsolePage() {
       return;
     }
     setErrors({});
-    setRunning(true);
-    setRequestError(null);
-    try {
-      const result = await auditApi.verify(scope === 'full' ? {} : parsed.data);
-      const range = scope === 'full' ? 'Entire ledger' : `#${parsed.data.fromSeq} to ${parsed.data.toSeq ? `#${parsed.data.toSeq}` : 'latest'}`;
-      setRuns((r) => [{ id: nextId.current++, range, result }, ...r].slice(0, 10));
-    } catch (err) {
-      setRequestError(describeApiError(err));
-    } finally {
-      setRunning(false);
-    }
+    setRunning(false);
+    setRequestError('M7 Tamper-Evident Audit Ledger backend has been removed; live verification is unavailable.');
   }
 
   return (
     <section aria-labelledby="page-heading" className="space-y-6">
       <PageHeader
         title="Audit Ledger"
-        meta={<DataSourcePill source="live" />}
+        meta={
+          <DataSourcePill
+            source="preview"
+            detail="M7 Tamper-Evident Audit Ledger backend has been removed; dashboard UI is preserved."
+          />
+        }
         description="Every rule change, override, verdict and AI decision is appended to a hash-chained ledger. Verify it to prove nothing was altered or removed."
       />
 
@@ -152,6 +172,68 @@ export default function AuditConsolePage() {
                         <TableCell className="tabular text-right">{formatNumber(run.result.entriesChecked)}</TableCell>
                         <TableCell className="tabular text-right">{formatNumber(run.result.checkpointsChecked)}</TableCell>
                         <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(run.result.verifiedAt)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
+          </Panel>
+
+          <Panel
+            title="Ledger entries"
+            description={
+              entries.data
+                ? `Showing latest ${entries.data.items.length} of ${formatNumber(entries.data.totalCount)} append-only records`
+                : 'Append-only hash-chained security and compliance events'
+            }
+            actions={
+              <div className="flex items-center gap-2">
+                <Button variant="ghost" size="icon-sm" aria-label="Refresh ledger entries" onClick={() => void entries.reload()}>
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!entries.data || entries.data.items.length === 0}
+                  onClick={exportExamPack}
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  Export JSON
+                </Button>
+              </div>
+            }
+          >
+            {!entries.data || entries.data.items.length === 0 ? (
+              <EmptyState
+                icon={Fingerprint}
+                title="Audit ledger backend disabled"
+                description="M7 Tamper-Evident Audit Ledger backend has been removed; live entries are unavailable."
+              />
+            ) : (
+              <TableContainer>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Seq</TableHead>
+                      <TableHead>Event</TableHead>
+                      <TableHead className="hidden md:table-cell">Hash</TableHead>
+                      <TableHead>Recorded</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {entries.data.items.map((item) => (
+                      <TableRow key={item.seq}>
+                        <TableCell className="tabular font-mono text-xs">#{item.seq}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline">{humanizeEnum(item.eventType)}</Badge>
+                        </TableCell>
+                        <TableCell className="hidden font-mono text-[11px] text-muted-foreground md:table-cell">
+                          {item.hash.slice(0, 16)}…
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                          {formatDateTime(item.createdAt)}
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

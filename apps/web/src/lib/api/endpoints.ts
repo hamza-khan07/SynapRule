@@ -7,18 +7,18 @@
  * `docs/ADMIN_CONSOLE.md`.
  */
 import type {
-  AnalyticsKpiQuery,
-  AnalyticsKpiResponse,
+  AiGovernanceSettingsDto,
+  AiGovernanceUsageResponse,
   AskPolicyRequest,
   AskPolicyResponse,
-  CaseStatus,
   CoachingCheckResponse,
-  EscalationCaseDto,
-  OverrideFlagResponse,
+  CoachingCheckSummaryDto,
+  CreateUserRequest,
+  Language,
   SubmitCoachingCheckRequest,
-  SubmitVerdictRequest,
-  VerdictDto,
-  VerifyLedgerResponse,
+  TeamDto,
+  UpdateAiGovernanceSettingsRequest,
+  UpdateUserRequest,
   ClauseDto,
   CompileNaturalLanguageRuleRequest,
   CompileNaturalLanguageRuleResponse,
@@ -36,7 +36,7 @@ import type {
   TenantDto,
   UserDto,
 } from '@synaprule/shared';
-import { apiClient, apiUpload } from '../api-client';
+import { apiClient, apiUpload, type MeResponse } from '../api-client';
 
 const V1 = '/api/v1';
 
@@ -66,11 +66,46 @@ export const tenantsApi = {
 };
 
 /* ----------------------------------------------------------------------------
- * Users — tenant-scoped listing only (TENANT_ADMIN / COMPLIANCE_OFFICER / MANAGER)
+ * Users, teams & user preferences — FR-C.3, FR-3.1, FR-9.1
  * ------------------------------------------------------------------------- */
 
 export const usersApi = {
   list: () => apiClient.get<{ items: UserDto[] }>(`${V1}/users`).then((r) => r.items),
+  listAdmin: () => apiClient.get<{ items: UserDto[] }>(`${V1}/admin/users`).then((r) => r.items),
+  create: (body: CreateUserRequest) =>
+    apiClient.post<{ user: UserDto }, CreateUserRequest>(`${V1}/users`, body).then((r) => r.user),
+  update: (userId: string, body: UpdateUserRequest) =>
+    apiClient
+      .patch<{ user: UserDto }, UpdateUserRequest>(`${V1}/users/${userId}`, body)
+      .then((r) => r.user),
+  listTeams: () => apiClient.get<{ items: TeamDto[] }>(`${V1}/teams`).then((r) => r.items),
+  updateLanguage: (language: Language) =>
+    apiClient.patch<MeResponse, { language: Language }>(`${V1}/me`, { language }),
+};
+
+/* ----------------------------------------------------------------------------
+ * AI Governance — FR-4.2, UC-03
+ * ------------------------------------------------------------------------- */
+
+export const governanceApi = {
+  getSettings: (tenantId?: string) =>
+    apiClient
+      .get<{ settings: AiGovernanceSettingsDto }>(
+        `${V1}/governance/settings${tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : ''}`,
+      )
+      .then((r) => r.settings),
+  updateSettings: (body: UpdateAiGovernanceSettingsRequest, tenantId?: string) =>
+    apiClient
+      .put<{ settings: AiGovernanceSettingsDto }, UpdateAiGovernanceSettingsRequest>(
+        `${V1}/governance/settings${tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : ''}`,
+        body,
+      )
+      .then((r) => r.settings),
+  getUsage: (days = 14, tenantId?: string) => {
+    const qs = new URLSearchParams({ days: String(days) });
+    if (tenantId) qs.set('tenantId', tenantId);
+    return apiClient.get<AiGovernanceUsageResponse>(`${V1}/governance/usage?${qs.toString()}`);
+  },
 };
 
 /* ----------------------------------------------------------------------------
@@ -189,7 +224,7 @@ export const rulesApi = {
 };
 
 /* ----------------------------------------------------------------------------
- * Analytics & platform health
+ * Platform health
  * ------------------------------------------------------------------------- */
 
 export interface HealthResponse {
@@ -209,8 +244,6 @@ function queryString(params: Record<string, string | number | undefined>): strin
 }
 
 export const analyticsApi = {
-  kpis: (query: AnalyticsKpiQuery = {}) =>
-    apiClient.get<AnalyticsKpiResponse>(`${V1}/analytics/kpis${queryString({ ...query })}`),
   health: () => apiClient.get<HealthResponse>(`${V1}/health`),
 };
 
@@ -219,49 +252,18 @@ export const analyticsApi = {
  * ------------------------------------------------------------------------- */
 
 export const coachingApi = {
+  listChecks: (options: { mine?: boolean; limit?: number } = {}) =>
+    apiClient
+      .get<{ items: CoachingCheckSummaryDto[] }>(
+        `${V1}/checks${queryString({
+          mine: options.mine === undefined ? undefined : String(options.mine),
+          limit: options.limit,
+        })}`,
+      )
+      .then((r) => r.items),
   submitCheck: (body: SubmitCoachingCheckRequest) =>
     apiClient.post<CoachingCheckResponse, SubmitCoachingCheckRequest>(`${V1}/checks`, body),
   getCheck: (checkId: string) => apiClient.get<CoachingCheckResponse>(`${V1}/checks/${checkId}`),
   ask: (body: AskPolicyRequest) =>
     apiClient.post<AskPolicyResponse, AskPolicyRequest>(`${V1}/coaching/ask`, body),
-};
-
-/* ----------------------------------------------------------------------------
- * Oversight — FR-7.4, FR-7.5, FR-7.7, UC-11, UC-14
- * ------------------------------------------------------------------------- */
-
-export interface SignedVerdictResponse {
-  escalationCase: EscalationCaseDto;
-  verdict: VerdictDto;
-  signatureDigest: string;
-}
-
-export const oversightApi = {
-  overrideFlag: (flagId: string, justification: string) =>
-    apiClient.post<OverrideFlagResponse, { justification: string }>(
-      `${V1}/oversight/flags/${flagId}/override`,
-      { justification },
-    ),
-  listCases: (filters: { status?: CaseStatus; severity?: Severity } = {}) =>
-    apiClient
-      .get<{ cases: EscalationCaseDto[] }>(`${V1}/oversight/cases${queryString(filters)}`)
-      .then((r) => r.cases),
-  getCase: (caseId: string) =>
-    apiClient
-      .get<{ escalationCase: EscalationCaseDto }>(`${V1}/oversight/cases/${caseId}`)
-      .then((r) => r.escalationCase),
-  submitVerdict: (caseId: string, body: SubmitVerdictRequest) =>
-    apiClient.post<SignedVerdictResponse, SubmitVerdictRequest>(
-      `${V1}/oversight/cases/${caseId}/verdict`,
-      body,
-    ),
-};
-
-/* ----------------------------------------------------------------------------
- * Audit ledger — FR-7.1, FR-7.2, UC-18
- * ------------------------------------------------------------------------- */
-
-export const auditApi = {
-  verify: (range: { fromSeq?: number; toSeq?: number } = {}) =>
-    apiClient.get<VerifyLedgerResponse>(`${V1}/audit/ledger/verify${queryString(range)}`),
 };

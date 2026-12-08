@@ -6,6 +6,7 @@ import {
   SectorType,
   TenantStatus,
   type AuthUserDto,
+  type TeamDto,
   type TenantDto,
   type UserDto,
 } from '@synaprule/shared';
@@ -50,6 +51,32 @@ export interface CreateTenantWithAdminResult {
   adminUser: UserDto;
 }
 
+export interface CreateUserRepoInput {
+  tenantId: string;
+  email: string;
+  fullName: string;
+  passwordHash: string;
+  role: RoleName;
+  teamId: string | null;
+  language: Language;
+}
+
+export interface UpdateUserRepoInput {
+  tenantId: string;
+  userId: string;
+  fullName?: string;
+  role?: RoleName;
+  teamId?: string | null;
+  isActive?: boolean;
+  language?: Language;
+}
+
+export interface UpdateUserRepoResult {
+  previous: UserDto;
+  updated: UserDto;
+  newTokenVersion: number;
+}
+
 export interface TenancyIdentityRepository {
   lookupUserByEmail(email: string): Promise<AuthLookupUserRow | null>;
   recordFailedLoginAttempt(
@@ -65,6 +92,12 @@ export interface TenancyIdentityRepository {
   createTenantWithAdmin(input: CreateTenantWithAdminInput): Promise<CreateTenantWithAdminResult>;
   updateTenantStatus(tenantId: string, status: TenantStatus): Promise<TenantDto | null>;
   listUsersByTenant(tenantId: string): Promise<UserDto[]>;
+  listAllNonPlatformUsers?(): Promise<UserDto[]>;
+  createUser?(input: CreateUserRepoInput): Promise<UserDto>;
+  updateUser?(input: UpdateUserRepoInput): Promise<UpdateUserRepoResult | null>;
+  findNonPlatformUserTenantId?(userId: string): Promise<string | null>;
+  updateUserLanguage?(tenantId: string, userId: string, language: Language): Promise<AuthUserDto | null>;
+  listTeamsByTenant?(tenantId: string): Promise<TeamDto[]>;
 }
 
 interface RawAuthLookupRow {
@@ -369,12 +402,16 @@ export class PrismaTenancyIdentityRepository implements TenancyIdentityRepositor
       tenantId,
       async (tx) => {
         const users = await tx.user.findMany({
-          include: { role: { select: { name: true } } },
+          include: {
+            role: { select: { name: true } },
+            tenant: { select: { name: true } },
+          },
           orderBy: { createdAt: 'asc' },
         });
         return users.map((user) => ({
           id: user.id,
           tenantId: user.tenantId,
+          tenantName: user.tenant.name,
           email: user.email,
           fullName: user.fullName,
           role: user.role.name as RoleName,
@@ -382,8 +419,250 @@ export class PrismaTenancyIdentityRepository implements TenancyIdentityRepositor
           language: user.language as Language,
           isActive: user.isActive,
           lockedUntil: user.lockedUntil ? user.lockedUntil.toISOString() : null,
+          lastLoginAt: null,
           createdAt: user.createdAt.toISOString(),
           updatedAt: user.updatedAt.toISOString(),
+        }));
+      },
+      this.dbOptions,
+    );
+  }
+
+  public async listAllNonPlatformUsers(): Promise<UserDto[]> {
+    const tenants = await this.prisma.tenant.findMany({
+      where: { slug: { not: 'platform' } },
+      select: { id: true, name: true },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    const perTenant = await Promise.all(
+      tenants.map((tenant) => this.listUsersByTenant(tenant.id)),
+    );
+    return perTenant.flat();
+  }
+
+  public async findNonPlatformUserTenantId(userId: string): Promise<string | null> {
+    const tenants = await this.prisma.tenant.findMany({
+      where: { slug: { not: 'platform' } },
+      select: { id: true },
+    });
+
+    for (const tenant of tenants) {
+      const found = await withTenantTransaction(
+        this.prisma,
+        tenant.id,
+        async (tx) => tx.user.findUnique({ where: { id: userId }, select: { tenantId: true } }),
+        this.dbOptions,
+      );
+      if (found) {
+        return found.tenantId;
+      }
+    }
+    return null;
+  }
+
+  public async createUser(input: CreateUserRepoInput): Promise<UserDto> {
+    try {
+      return await withTenantTransaction(
+        this.prisma,
+        input.tenantId,
+        async (tx) => {
+          const roleRecord = await tx.role.findUnique({
+            where: { name: input.role },
+            select: { id: true },
+          });
+          if (!roleRecord) {
+            throw new Error(`Role "${input.role}" is not seeded`);
+          }
+
+          if (input.teamId) {
+            const team = await tx.team.findUnique({
+              where: { id: input.teamId },
+              select: { id: true },
+            });
+            if (!team) {
+              throw new ConflictError('Team not found in this tenant');
+            }
+          }
+
+          const created = await tx.user.create({
+            data: {
+              tenantId: input.tenantId,
+              roleId: roleRecord.id,
+              teamId: input.teamId,
+              email: input.email.toLowerCase(),
+              fullName: input.fullName,
+              passwordHash: input.passwordHash,
+              language: input.language,
+              isActive: true,
+            },
+            include: {
+              role: { select: { name: true } },
+              tenant: { select: { name: true } },
+            },
+          });
+
+          return {
+            id: created.id,
+            tenantId: created.tenantId,
+            tenantName: created.tenant.name,
+            email: created.email,
+            fullName: created.fullName,
+            role: created.role.name as RoleName,
+            teamId: created.teamId,
+            language: created.language as Language,
+            isActive: created.isActive,
+            lockedUntil: created.lockedUntil ? created.lockedUntil.toISOString() : null,
+            lastLoginAt: null,
+            createdAt: created.createdAt.toISOString(),
+            updatedAt: created.updatedAt.toISOString(),
+          };
+        },
+        this.dbOptions,
+      );
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new ConflictError('A user with this email already exists', undefined, 'EMAIL_EXISTS');
+      }
+      throw err;
+    }
+  }
+
+  public async updateUser(input: UpdateUserRepoInput): Promise<UpdateUserRepoResult | null> {
+    return withTenantTransaction(
+      this.prisma,
+      input.tenantId,
+      async (tx) => {
+        const existing = await tx.user.findUnique({
+          where: { id: input.userId },
+          include: {
+            role: { select: { name: true } },
+            tenant: { select: { name: true } },
+          },
+        });
+        if (!existing) {
+          return null;
+        }
+
+        let roleId = existing.roleId;
+        if (input.role !== undefined && input.role !== existing.role.name) {
+          const roleRecord = await tx.role.findUnique({
+            where: { name: input.role },
+            select: { id: true },
+          });
+          if (!roleRecord) {
+            throw new Error(`Role "${input.role}" is not seeded`);
+          }
+          roleId = roleRecord.id;
+        }
+
+        const roleChanged = input.role !== undefined && input.role !== existing.role.name;
+        const deactivated = input.isActive === false && existing.isActive;
+        const shouldBumpToken = roleChanged || deactivated;
+
+        const saved = await tx.user.update({
+          where: { id: input.userId },
+          data: {
+            ...(input.fullName !== undefined ? { fullName: input.fullName } : {}),
+            ...(input.role !== undefined ? { roleId } : {}),
+            ...(input.teamId !== undefined ? { teamId: input.teamId } : {}),
+            ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+            ...(input.language !== undefined ? { language: input.language } : {}),
+            ...(shouldBumpToken ? { tokenVersion: { increment: 1 } } : {}),
+          },
+          include: {
+            role: { select: { name: true } },
+            tenant: { select: { name: true } },
+          },
+        });
+
+        return {
+          previous: {
+            id: existing.id,
+            tenantId: existing.tenantId,
+            tenantName: existing.tenant.name,
+            email: existing.email,
+            fullName: existing.fullName,
+            role: existing.role.name as RoleName,
+            teamId: existing.teamId,
+            language: existing.language as Language,
+            isActive: existing.isActive,
+            lockedUntil: existing.lockedUntil ? existing.lockedUntil.toISOString() : null,
+            lastLoginAt: null,
+            createdAt: existing.createdAt.toISOString(),
+            updatedAt: existing.updatedAt.toISOString(),
+          },
+          updated: {
+            id: saved.id,
+            tenantId: saved.tenantId,
+            tenantName: saved.tenant.name,
+            email: saved.email,
+            fullName: saved.fullName,
+            role: saved.role.name as RoleName,
+            teamId: saved.teamId,
+            language: saved.language as Language,
+            isActive: saved.isActive,
+            lockedUntil: saved.lockedUntil ? saved.lockedUntil.toISOString() : null,
+            lastLoginAt: null,
+            createdAt: saved.createdAt.toISOString(),
+            updatedAt: saved.updatedAt.toISOString(),
+          },
+          newTokenVersion: saved.tokenVersion,
+        };
+      },
+      this.dbOptions,
+    );
+  }
+
+  public async updateUserLanguage(
+    tenantId: string,
+    userId: string,
+    language: Language,
+  ): Promise<AuthUserDto | null> {
+    return withTenantTransaction(
+      this.prisma,
+      tenantId,
+      async (tx) => {
+        const existing = await tx.user.findUnique({ where: { id: userId }, select: { id: true } });
+        if (!existing) return null;
+
+        const saved = await tx.user.update({
+          where: { id: userId },
+          data: { language },
+          include: {
+            tenant: { select: { slug: true } },
+            role: { select: { name: true } },
+          },
+        });
+
+        return {
+          id: saved.id,
+          tenantId: saved.tenantId,
+          tenantSlug: saved.tenant.slug,
+          email: saved.email,
+          fullName: saved.fullName,
+          role: saved.role.name as RoleName,
+          teamId: saved.teamId,
+          language: saved.language as Language,
+          tokenVersion: saved.tokenVersion,
+        };
+      },
+      this.dbOptions,
+    );
+  }
+
+  public async listTeamsByTenant(tenantId: string): Promise<TeamDto[]> {
+    return withTenantTransaction(
+      this.prisma,
+      tenantId,
+      async (tx) => {
+        const teams = await tx.team.findMany({ orderBy: { name: 'asc' } });
+        return teams.map((t) => ({
+          id: t.id,
+          tenantId: t.tenantId,
+          name: t.name,
+          createdAt: t.createdAt.toISOString(),
+          updatedAt: t.updatedAt.toISOString(),
         }));
       },
       this.dbOptions,

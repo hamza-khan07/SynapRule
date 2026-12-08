@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Check, FlaskConical, Minus } from 'lucide-react';
+import { Check, Minus } from 'lucide-react';
 import {
   CreateUserRequestSchema,
   Language,
@@ -9,7 +9,6 @@ import {
   type Language as LanguageT,
   type RoleName as RoleNameT,
 } from '@synaprule/shared';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -27,10 +26,23 @@ import { NAV_ITEMS_BY_KEY, ROLE_FALLBACK_MENUS, ROLE_LABELS } from '@/lib/naviga
 import type { PreviewAdminUser } from '@/lib/preview';
 import { cn } from '@/lib/utils';
 
+export interface TenantOption {
+  id: string;
+  name: string;
+}
+
 export type UserFormResult =
   | {
       mode: 'create';
-      values: { fullName: string; email: string; role: RoleNameT; language: LanguageT; tenantName: string };
+      values: {
+        fullName: string;
+        email: string;
+        password: string;
+        role: RoleNameT;
+        language: LanguageT;
+        tenantId: string;
+        tenantName: string;
+      };
     }
   | { mode: 'edit'; userId: string; values: { fullName: string; role: RoleNameT } };
 
@@ -62,9 +74,9 @@ export function UserFormDialog({
 }: {
   state: { mode: 'create' } | { mode: 'edit'; user: PreviewAdminUser } | null;
   onOpenChange: (open: boolean) => void;
-  tenantOptions: string[];
+  tenantOptions: TenantOption[];
   existingEmails: string[];
-  onSubmit: (result: UserFormResult) => void;
+  onSubmit: (result: UserFormResult) => Promise<void> | void;
 }) {
   const open = state !== null;
   const editing = state?.mode === 'edit' ? state.user : null;
@@ -76,25 +88,27 @@ export function UserFormDialog({
   const [password, setPassword] = React.useState('');
   const [role, setRole] = React.useState<RoleNameT>(RoleName.TENANT_ADMIN);
   const [language, setLanguage] = React.useState<LanguageT>(Language.EN);
-  const [tenant, setTenant] = React.useState('');
+  const [tenantId, setTenantId] = React.useState('');
   const [errors, setErrors] = React.useState<FieldErrors<FormKey>>({});
+  const [busy, setBusy] = React.useState(false);
 
   React.useEffect(() => {
     if (!open) return;
     setErrors({});
+    setBusy(false);
     if (editing) {
       setFullName(editing.fullName);
       setEmail(editing.email);
       setRole(editing.role);
       setLanguage(editing.language);
-      setTenant(editing.tenantName);
+      setTenantId(editing.tenantId);
       setPassword('');
     } else {
       setFullName('');
       setEmail('');
       setRole(RoleName.TENANT_ADMIN);
       setLanguage(Language.EN);
-      setTenant(tenantOptions[0] ?? '');
+      setTenantId(tenantOptions[0]?.id ?? '');
       setPassword(generateTemporaryPassword());
     }
   }, [open, editing, tenantOptions]);
@@ -103,21 +117,27 @@ export function UserFormDialog({
     if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
   }
 
-  function handleSubmit(event: React.FormEvent) {
+  async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (editing) {
       if (fullName.trim().length < 2) {
         setErrors({ fullName: 'Enter a name of at least 2 characters.' });
         return;
       }
-      onSubmit({ mode: 'edit', userId: editing.id, values: { fullName: fullName.trim(), role } });
-      onOpenChange(false);
+      setBusy(true);
+      try {
+        await onSubmit({ mode: 'edit', userId: editing.id, values: { fullName: fullName.trim(), role } });
+        onOpenChange(false);
+      } finally {
+        setBusy(false);
+      }
       return;
     }
 
+    const chosenTenant = tenantOptions.find((t) => t.id === tenantId);
     const result = validateWith(
       CreateUserRequestSchema,
-      { fullName, email, password, role, language },
+      { fullName, email, password, role, language, tenantId: chosenTenant?.id },
       {
         fullName: 'Enter a name of 2–120 characters.',
         email: 'Enter a valid email address.',
@@ -126,22 +146,35 @@ export function UserFormDialog({
     );
     const extra: FieldErrors<FormKey> = {};
     if (existingEmails.includes(email.trim().toLowerCase())) extra.email = 'A user with this email already exists.';
-    if (!tenant) extra.tenant = 'Choose a tenant.';
-    if (!result.ok || Object.keys(extra).length) {
+    if (!chosenTenant) extra.tenant = 'Choose a tenant.';
+    if (!result.ok || Object.keys(extra).length || !chosenTenant) {
       setErrors({ ...(result.ok ? {} : (result.errors as FieldErrors<FormKey>)), ...extra });
       return;
     }
-    onSubmit({
-      mode: 'create',
-      values: { fullName: result.data.fullName, email: result.data.email, role: result.data.role, language: result.data.language, tenantName: tenant },
-    });
-    onOpenChange(false);
+    setBusy(true);
+    try {
+      await onSubmit({
+        mode: 'create',
+        values: {
+          fullName: result.data.fullName,
+          email: result.data.email,
+          password: result.data.password,
+          role: result.data.role,
+          language: result.data.language,
+          tenantId: chosenTenant.id,
+          tenantName: chosenTenant.name,
+        },
+      });
+      onOpenChange(false);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => (!busy ? onOpenChange(next) : undefined)}>
       <DialogContent size="lg">
-        <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
+        <form onSubmit={(e) => void handleSubmit(e)} noValidate className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
             <DialogTitle>{editing ? `Edit ${editing.fullName}` : 'Add admin user'}</DialogTitle>
             <DialogDescription>
@@ -151,13 +184,6 @@ export function UserFormDialog({
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="space-y-5 pb-6">
-            <Alert variant="warning">
-              <FlaskConical className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <p>
-                Preview only. The API does not yet expose user creation or role updates, so this change stays in this browser tab.
-              </p>
-            </Alert>
-
             <div className="grid gap-4 sm:grid-cols-2">
               <Field id={fid('name')} label="Full name" error={errors.fullName} required>
                 {(p) => (
@@ -178,10 +204,10 @@ export function UserFormDialog({
               </Field>
               <Field id={fid('tenant')} label="Assigned tenant" error={errors.tenant} required>
                 {(p) => (
-                  <Select {...p} disabled={Boolean(editing) || tenantOptions.length <= 1} value={tenant} onChange={(e) => { setTenant(e.target.value); clear('tenant'); }}>
+                  <Select {...p} disabled={Boolean(editing) || tenantOptions.length <= 1} value={tenantId} onChange={(e) => { setTenantId(e.target.value); clear('tenant'); }}>
                     {tenantOptions.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
+                      <option key={t.id} value={t.id}>
+                        {t.name}
                       </option>
                     ))}
                   </Select>
@@ -254,10 +280,10 @@ export function UserFormDialog({
             </div>
           </DialogBody>
           <DialogFooter>
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
+            <Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit">{editing ? 'Save changes' : 'Add user'}</Button>
+            <Button type="submit" loading={busy}>{editing ? 'Save changes' : 'Add user'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -1,9 +1,6 @@
 'use client';
 
-// Admin Users (FR-C.3). Listing is live for tenant roles via GET /api/v1/users.
-// TODO(FR-C.3): wire POST /api/v1/users and PATCH /api/v1/users/:id (role, isActive) once they exist;
-// until then add/edit/activate are applied locally and flagged "Not saved" (docs/ADMIN_CONSOLE.md G-2).
-// TODO(FR-3.1): replace PREVIEW_ADMIN_USERS with GET /api/v1/admin/users for platform super admins (G-1).
+// Admin Users (FR-C.3, FR-3.1): live tenant and cross-tenant user directory, creation, role update, and activation.
 
 import * as React from 'react';
 import {
@@ -33,7 +30,6 @@ import { StatusBadge } from '@/components/admin/status-badge';
 import { UserFormDialog, type UserFormResult } from '@/components/admin/users/user-form-dialog';
 import { useSession } from '@/components/shell/session-context';
 import { Avatar } from '@/components/shell/dashboard-shell';
-import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -45,14 +41,13 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Select } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Tooltip } from '@/components/ui/tooltip';
 import { toast } from '@/components/ui/toaster';
 import { describeApiError } from '@/lib/api-client';
-import { usersApi } from '@/lib/api/endpoints';
+import { tenantsApi, usersApi } from '@/lib/api/endpoints';
 import { consumeQueryFlag } from '@/lib/form';
 import { formatRelative } from '@/lib/format';
 import { ROLE_LABELS } from '@/lib/navigation';
-import { PREVIEW_ADMIN_USERS, type PreviewAdminUser } from '@/lib/preview';
+import type { PreviewAdminUser } from '@/lib/preview';
 import type { DisplayStatus } from '@/lib/status';
 import { useResource } from '@/lib/use-resource';
 
@@ -72,19 +67,21 @@ function userStatus(user: PreviewAdminUser): DisplayStatus {
 }
 
 export default function AdminUsersPage() {
-  const { user: me, isSuperAdmin } = useSession();
-  // The users API is tenant-scoped and excludes the platform tenant, so Super Admins see preview data.
-  const live = !isSuperAdmin;
+  const { user: me, isSuperAdmin, isTenantAdmin } = useSession();
+  const canManage = isSuperAdmin || isTenantAdmin;
 
   const remote = useResource(
-    live
-      ? async (): Promise<PreviewAdminUser[]> => {
-          const items = await usersApi.list();
-          return items.map((u) => ({ ...u, tenantName: me.tenantSlug, lastLoginAt: null }));
-        }
-      : async () => PREVIEW_ADMIN_USERS,
-    [live, me.tenantSlug],
+    async (): Promise<PreviewAdminUser[]> => {
+      const items = isSuperAdmin ? await usersApi.listAdmin() : await usersApi.list();
+      return items.map((u) => ({
+        ...u,
+        tenantName: u.tenantName ?? me.tenantSlug,
+        lastLoginAt: u.lastLoginAt ?? null,
+      }));
+    },
+    [isSuperAdmin, me.tenantSlug],
   );
+  const tenants = useResource(isSuperAdmin ? () => tenantsApi.list() : null, [isSuperAdmin]);
 
   const [query, setQuery] = React.useState('');
   const [role, setRole] = React.useState<'all' | RoleNameT>('all');
@@ -93,8 +90,8 @@ export default function AdminUsersPage() {
   const [toggleTarget, setToggleTarget] = React.useState<PreviewAdminUser | null>(null);
 
   React.useEffect(() => {
-    if (consumeQueryFlag('create')) setFormState({ mode: 'create' });
-  }, []);
+    if (canManage && consumeQueryFlag('create')) setFormState({ mode: 'create' });
+  }, [canManage]);
 
   const users = React.useMemo(() => remote.data ?? [], [remote.data]);
   const filtered = React.useMemo(() => {
@@ -122,55 +119,85 @@ export default function AdminUsersPage() {
     };
   }, [users]);
 
-  const tenantOptions = React.useMemo(
-    () => Array.from(new Set(users.map((u) => u.tenantName))).sort(),
-    [users],
-  );
+  const tenantOptions = React.useMemo(() => {
+    if (!isSuperAdmin) {
+      return [{ id: me.tenantId, name: me.tenantSlug }];
+    }
+    return (tenants.data ?? [])
+      .filter((t) => t.slug !== 'platform')
+      .map((t) => ({ id: t.id, name: t.name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [isSuperAdmin, tenants.data, me.tenantId, me.tenantSlug]);
 
-  function applyLocal(result: UserFormResult) {
-    if (result.mode === 'create') {
-      const now = new Date().toISOString();
-      const created: PreviewAdminUser = {
-        id: crypto.randomUUID(),
-        tenantId: me.tenantId,
-        email: result.values.email,
-        fullName: result.values.fullName,
-        role: result.values.role,
-        teamId: null,
-        language: result.values.language,
-        isActive: true,
-        lockedUntil: null,
-        createdAt: now,
-        updatedAt: now,
-        tenantName: result.values.tenantName,
-        lastLoginAt: null,
-        previewOnly: true,
-      };
-      remote.mutate((prev) => [created, ...(prev ?? [])]);
-      toast.info(`${created.fullName} added to this preview`, {
-        description: 'Not saved: the API has no user-creation endpoint yet (POST /api/v1/users).',
-      });
-    } else {
-      remote.mutate((prev) =>
-        (prev ?? []).map((u) =>
-          u.id === result.userId ? { ...u, role: result.values.role, fullName: result.values.fullName, previewOnly: true } : u,
-        ),
-      );
-      toast.info('Role change applied to this preview', {
-        description: 'Not saved: the API has no role-update endpoint yet (PATCH /api/v1/users/:id).',
-      });
+  async function applySave(result: UserFormResult) {
+    try {
+      if (result.mode === 'create') {
+        const created = await usersApi.create({
+          fullName: result.values.fullName,
+          email: result.values.email,
+          password: result.values.password,
+          role: result.values.role,
+          language: result.values.language,
+          ...(isSuperAdmin ? { tenantId: result.values.tenantId } : {}),
+        });
+        const row: PreviewAdminUser = {
+          ...created,
+          tenantName: created.tenantName ?? result.values.tenantName,
+          lastLoginAt: created.lastLoginAt ?? null,
+        };
+        remote.mutate((prev) => [row, ...(prev ?? [])]);
+        toast.success(`${row.fullName} added`, {
+          description: `Account created under ${row.tenantName}.`,
+        });
+      } else {
+        const updated = await usersApi.update(result.userId, {
+          fullName: result.values.fullName,
+          role: result.values.role,
+        });
+        remote.mutate((prev) =>
+          (prev ?? []).map((u) =>
+            u.id === result.userId
+              ? {
+                  ...u,
+                  ...updated,
+                  tenantName: updated.tenantName ?? u.tenantName,
+                  lastLoginAt: updated.lastLoginAt ?? u.lastLoginAt,
+                }
+              : u,
+          ),
+        );
+        toast.success('User updated', {
+          description: `${updated.fullName} now has role ${ROLE_LABELS[updated.role]}.`,
+        });
+      }
+    } catch (err) {
+      toast.error('Unable to save user', { description: describeApiError(err) });
+      throw err;
     }
   }
 
   async function applyToggle() {
     if (!toggleTarget) return;
     const next = !toggleTarget.isActive;
-    remote.mutate((prev) =>
-      (prev ?? []).map((u) => (u.id === toggleTarget.id ? { ...u, isActive: next, previewOnly: true } : u)),
-    );
-    toast.info(next ? `${toggleTarget.fullName} activated in this preview` : `${toggleTarget.fullName} deactivated in this preview`, {
-      description: 'Not saved: account status changes need PATCH /api/v1/users/:id.',
-    });
+    try {
+      const updated = await usersApi.update(toggleTarget.id, { isActive: next });
+      remote.mutate((prev) =>
+        (prev ?? []).map((u) =>
+          u.id === toggleTarget.id
+            ? {
+                ...u,
+                ...updated,
+                tenantName: updated.tenantName ?? u.tenantName,
+                lastLoginAt: updated.lastLoginAt ?? u.lastLoginAt,
+              }
+            : u,
+        ),
+      );
+      toast.success(next ? `${toggleTarget.fullName} activated` : `${toggleTarget.fullName} deactivated`);
+    } catch (err) {
+      toast.error('Account status update failed', { description: describeApiError(err) });
+      throw err;
+    }
   }
 
   const filtersActive = query !== '' || role !== 'all' || status !== 'all';
@@ -179,34 +206,17 @@ export default function AdminUsersPage() {
     <section aria-labelledby="page-heading" className="space-y-6">
       <PageHeader
         title="Admin Users"
-        meta={
-          <DataSourcePill
-            source={live ? 'live' : 'preview'}
-            detail={
-              live
-                ? 'The user list comes from GET /api/v1/users. Adding users, changing roles and status changes are preview-only until those endpoints exist.'
-                : 'There is no cross-tenant user directory endpoint for Super Admins yet, so this list is preview data.'
-            }
-          />
-        }
+        meta={<DataSourcePill source="live" />}
         description="Manage who can administer each workspace, what their role allows, and whether their account can sign in."
         actions={
-          <Button onClick={() => setFormState({ mode: 'create' })}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Add admin user
-          </Button>
+          canManage ? (
+            <Button onClick={() => setFormState({ mode: 'create' })}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Add admin user
+            </Button>
+          ) : undefined
         }
       />
-
-      {live ? (
-        <Alert variant="info">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <p>
-            Accounts below are loaded live from your workspace. Creating users, editing roles and activating or deactivating accounts
-            run as a preview: changes stay in this browser tab until the user-management endpoints ship.
-          </p>
-        </Alert>
-      ) : null}
 
       <StatStrip
         loading={remote.initialLoading}
@@ -319,39 +329,33 @@ export default function AdminUsersPage() {
                         <StatusBadge status={userStatus(u)} />
                       </TableCell>
                       <TableCell className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">
-                        {u.lastLoginAt ? (
-                          formatRelative(u.lastLoginAt)
-                        ) : live && !u.previewOnly ? (
-                          <Tooltip content="Sign-in times are recorded in the audit ledger but not exposed by GET /api/v1/users yet.">
-                            <span tabIndex={0} className="cursor-help border-b border-dotted">Not tracked</span>
-                          </Tooltip>
-                        ) : (
-                          'Never'
-                        )}
+                        {u.lastLoginAt ? formatRelative(u.lastLoginAt) : 'Never'}
                       </TableCell>
                       <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${u.fullName}`}>
-                              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent>
-                            <DropdownMenuItem onSelect={() => setFormState({ mode: 'edit', user: u })}>
-                              <UserCog aria-hidden="true" /> Edit role & permissions
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            {u.isActive ? (
-                              <DropdownMenuItem tone="danger" disabled={isMe} onSelect={() => setToggleTarget(u)}>
-                                <UserMinus aria-hidden="true" /> Deactivate account
+                        {canManage ? (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${u.fullName}`}>
+                                <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent>
+                              <DropdownMenuItem onSelect={() => setFormState({ mode: 'edit', user: u })}>
+                                <UserCog aria-hidden="true" /> Edit role & permissions
                               </DropdownMenuItem>
-                            ) : (
-                              <DropdownMenuItem onSelect={() => setToggleTarget(u)}>
-                                <UserCheck aria-hidden="true" /> Activate account
-                              </DropdownMenuItem>
-                            )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                              <DropdownMenuSeparator />
+                              {u.isActive ? (
+                                <DropdownMenuItem tone="danger" disabled={isMe} onSelect={() => setToggleTarget(u)}>
+                                  <UserMinus aria-hidden="true" /> Deactivate account
+                                </DropdownMenuItem>
+                              ) : (
+                                <DropdownMenuItem onSelect={() => setToggleTarget(u)}>
+                                  <UserCheck aria-hidden="true" /> Activate account
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        ) : null}
                       </TableCell>
                     </TableRow>
                   );
@@ -365,9 +369,9 @@ export default function AdminUsersPage() {
       <UserFormDialog
         state={formState}
         onOpenChange={(open) => (!open ? setFormState(null) : undefined)}
-        tenantOptions={live ? [me.tenantSlug] : tenantOptions}
+        tenantOptions={tenantOptions}
         existingEmails={users.map((u) => u.email.toLowerCase())}
-        onSubmit={applyLocal}
+        onSubmit={applySave}
       />
 
       <ConfirmDialog

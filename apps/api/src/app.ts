@@ -2,9 +2,8 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express, type Request, type Response } from 'express';
 import helmet from 'helmet';
-import type { AnalyticsRiskModule } from './modules/analytics-risk/index.js';
+import type { AIGovernanceModule } from './modules/ai-governance/index.js';
 import type { CoachingModule } from './modules/coaching/index.js';
-import type { OversightAuditModule } from './modules/oversight-audit/index.js';
 import type { PolicyManagementModule } from './modules/policy-management/index.js';
 import type { RuleEngineModule } from './modules/rule-engine/index.js';
 import type { TenancyIdentityModule } from './modules/tenancy-identity/index.js';
@@ -23,14 +22,12 @@ export interface CreateAppOptions {
     | 'authenticate'
     | 'requireTenant'
     | 'meController'
-  >;
-  oversightAudit?: Pick<OversightAuditModule, 'auditRouter'> & {
-    oversightRouter?: OversightAuditModule['oversightRouter'];
-  };
+  > &
+    Partial<Pick<TenancyIdentityModule, 'adminUsersRouter' | 'teamsRouter' | 'meRouter'>>;
   policyManagement?: Pick<PolicyManagementModule, 'policyRouter'>;
   ruleEngine?: Pick<RuleEngineModule, 'ruleRouter'>;
   coaching?: Pick<CoachingModule, 'checksRouter' | 'coachingRouter'>;
-  analyticsRisk?: Pick<AnalyticsRiskModule, 'analyticsRouter'>;
+  aiGovernance?: Pick<AIGovernanceModule, 'governanceRouter'>;
 }
 
 /**
@@ -97,18 +94,21 @@ export function createApp(options: CreateAppOptions = {}): Express {
     app.use('/api/v1/auth', options.tenancyIdentity.authRouter);
     app.use('/api/v1/tenants', options.tenancyIdentity.tenantsRouter);
     app.use('/api/v1/users', options.tenancyIdentity.usersRouter);
-    app.get(
-      '/api/v1/me',
-      options.tenancyIdentity.authenticate,
-      options.tenancyIdentity.requireTenant(),
-      options.tenancyIdentity.meController,
-    );
-  }
-
-  if (options.oversightAudit) {
-    app.use('/api/v1/audit', options.oversightAudit.auditRouter);
-    if (options.oversightAudit.oversightRouter) {
-      app.use('/api/v1/oversight', options.oversightAudit.oversightRouter);
+    if (options.tenancyIdentity.adminUsersRouter) {
+      app.use('/api/v1/admin/users', options.tenancyIdentity.adminUsersRouter);
+    }
+    if (options.tenancyIdentity.teamsRouter) {
+      app.use('/api/v1/teams', options.tenancyIdentity.teamsRouter);
+    }
+    if (options.tenancyIdentity.meRouter) {
+      app.use('/api/v1/me', options.tenancyIdentity.meRouter);
+    } else {
+      app.get(
+        '/api/v1/me',
+        options.tenancyIdentity.authenticate,
+        options.tenancyIdentity.requireTenant(),
+        options.tenancyIdentity.meController,
+      );
     }
   }
 
@@ -125,8 +125,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
     app.use('/api/v1/coaching', options.coaching.coachingRouter);
   }
 
-  if (options.analyticsRisk) {
-    app.use('/api/v1/analytics', options.analyticsRisk.analyticsRouter);
+  if (options.aiGovernance?.governanceRouter) {
+    app.use('/api/v1/governance', options.aiGovernance.governanceRouter);
   }
 
   app.use(notFoundHandler);

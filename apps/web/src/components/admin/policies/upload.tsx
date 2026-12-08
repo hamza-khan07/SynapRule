@@ -35,12 +35,15 @@ export function Dropzone({
   disabled,
   disabledReason,
   onFiles,
+  inputRef: externalRef,
 }: {
   disabled?: boolean;
   disabledReason?: string;
   onFiles: (files: File[]) => void;
+  inputRef?: React.RefObject<HTMLInputElement>;
 }) {
-  const inputRef = React.useRef<HTMLInputElement>(null);
+  const internalRef = React.useRef<HTMLInputElement>(null);
+  const inputRef = externalRef ?? internalRef;
   const [dragging, setDragging] = React.useState(false);
   const depth = React.useRef(0);
 

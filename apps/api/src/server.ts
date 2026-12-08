@@ -2,9 +2,7 @@ import { Redis } from 'ioredis';
 import { createApp } from './app.js';
 import { getEnv } from './config/env.js';
 import { createAIGovernanceModule } from './modules/ai-governance/index.js';
-import { createAnalyticsRiskModule } from './modules/analytics-risk/index.js';
 import { createCoachingModule } from './modules/coaching/index.js';
-import { createOversightAuditModule } from './modules/oversight-audit/index.js';
 import {
   BullMqPolicyIngestionQueue,
   MinioS3Storage,
@@ -53,6 +51,7 @@ async function main(): Promise<void> {
       model: env.OLLAMA_MODEL,
     },
     eventBus,
+    auth: tenancyIdentity,
   });
 
   const storage = new MinioS3Storage({
@@ -91,33 +90,14 @@ async function main(): Promise<void> {
     auth: tenancyIdentity,
   });
 
-  const oversightAudit = createOversightAuditModule({
-    prisma,
-    eventBus,
-    auth: tenancyIdentity,
-    coachingOversight: coaching.service,
-  });
-
-  coaching.service.setAbstentionEscalationHandler(async (payload) => {
-    if (oversightAudit.oversightService) {
-      await oversightAudit.oversightService.createEscalationFromAbstention(payload);
-    }
-  });
-
-  const analyticsRisk = createAnalyticsRiskModule({
-    prisma,
-    auth: tenancyIdentity,
-  });
-
   const app = createApp({
     webOrigin: env.WEB_ORIGIN,
     eventBus,
     tenancyIdentity,
-    oversightAudit,
+    aiGovernance,
     policyManagement,
     ruleEngine,
     coaching,
-    analyticsRisk,
     checkDatabase: async () => {
       await prisma.$queryRaw`SELECT 1`;
       return true;

@@ -11,6 +11,10 @@ import type { AuthMiddleware } from '../tenancy-identity/index.js';
 import { CoachingController } from './controller.js';
 
 const CheckIdParamsSchema = z.object({ checkId: UuidSchema });
+const ListChecksQuerySchema = z.object({
+  mine: z.enum(['true', 'false']).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
 
 /**
  * Coaching & Ask-the-Policy routes (`FR-5.1`, `FR-5.6`, `FR-5.7`):
@@ -24,6 +28,21 @@ export function createCoachingRouters(
   const checksRouter = Router();
   const coachingRouter = Router();
   const tenantGuard = auth.requireTenant({ excludePlatformTenant: true });
+
+  checksRouter.get(
+    '/',
+    auth.authenticate,
+    tenantGuard,
+    auth.requireRole(
+      RoleName.FRONTLINE_AGENT,
+      RoleName.COMPLIANCE_OFFICER,
+      RoleName.TENANT_ADMIN,
+      RoleName.MANAGER,
+      RoleName.AUDITOR,
+    ),
+    validateRequest({ query: ListChecksQuerySchema }),
+    controller.listChecks,
+  );
 
   checksRouter.post(
     '/',

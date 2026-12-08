@@ -4,7 +4,6 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   Language,
-  LedgerEventType,
   RoleName,
   SectorType,
   TenantStatus,
@@ -12,12 +11,6 @@ import {
   type UserDto,
 } from '@synaprule/shared';
 import { createApp } from '../../src/app.js';
-import {
-  canonicalJson,
-  registerAuditLedgerSubscriber,
-  sha256Hex,
-  type LedgerAppendInput,
-} from '../../src/modules/oversight-audit/index.js';
 import {
   InMemorySessionStore,
   createTenancyIdentityModule,
@@ -222,32 +215,19 @@ class InMemoryTenantLifecycleRepository implements TenancyIdentityRepository {
   }
 }
 
-describe('Super Admin tenant lifecycle (create, suspend, reactivate + ledger events)', () => {
+describe('Super Admin tenant lifecycle (create, suspend, reactivate)', () => {
   let repo: InMemoryTenantLifecycleRepository;
-  let ledgerEntries: LedgerAppendInput[];
+  let publishedEventTypes: string[];
   let app: ReturnType<typeof createApp>;
 
   beforeEach(async () => {
     const superHash = await bcrypt.hash(SUPER_ADMIN_PASSWORD, 4);
     repo = new InMemoryTenantLifecycleRepository(superHash);
-    ledgerEntries = [];
+    publishedEventTypes = [];
     const eventBus = new DomainEventBus();
 
-    registerAuditLedgerSubscriber(eventBus, {
-      append: async (input) => {
-        ledgerEntries.push(input);
-        return {
-          tenantId: input.tenantId,
-          seq: ledgerEntries.length,
-          actorUserId: input.actorUserId,
-          eventType: input.eventType,
-          payload: input.payload,
-          payloadHash: sha256Hex(canonicalJson(input.payload)),
-          prevHash: sha256Hex('GENESIS'),
-          hash: sha256Hex(String(ledgerEntries.length)),
-          createdAt: new Date().toISOString(),
-        };
-      },
+    eventBus.subscribeAll((event) => {
+      publishedEventTypes.push(event.type);
     });
 
     const tenancyIdentity = createTenancyIdentityModule({
@@ -261,7 +241,7 @@ describe('Super Admin tenant lifecycle (create, suspend, reactivate + ledger eve
     app = createApp({ tenancyIdentity });
   });
 
-  it('creates, suspends, and reactivates a tenant with ledger events and blocks suspended tenant users', async () => {
+  it('creates, suspends, and reactivates a tenant and blocks suspended tenant users', async () => {
     const superAdmin = request.agent(app);
     const superLogin = await superAdmin.post('/api/v1/auth/login').send({
       email: 'superadmin@platform.synaprule.local',
@@ -351,14 +331,14 @@ describe('Super Admin tenant lifecycle (create, suspend, reactivate + ledger eve
     });
     expect(loginAfterReactivate.status).toBe(200);
 
-    // 6. Verify ledger events recorded for create, suspend, and reactivate
-    expect(ledgerEntries.map((entry) => entry.eventType)).toEqual([
-      LedgerEventType.LOGIN_SUCCESS, // super admin login
-      LedgerEventType.TENANT_CREATED,
-      LedgerEventType.LOGIN_SUCCESS, // tenant admin login
-      LedgerEventType.TENANT_SUSPENDED,
-      LedgerEventType.TENANT_REACTIVATED,
-      LedgerEventType.LOGIN_SUCCESS, // tenant admin login after reactivate
+    // 6. Verify domain events emitted for create, suspend, and reactivate
+    expect(publishedEventTypes).toEqual([
+      'auth.login_succeeded', // super admin login
+      'tenant.created',
+      'auth.login_succeeded', // tenant admin login
+      'tenant.status_changed',
+      'tenant.status_changed',
+      'auth.login_succeeded', // tenant admin login after reactivate
     ]);
   });
 });

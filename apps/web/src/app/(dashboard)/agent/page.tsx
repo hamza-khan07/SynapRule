@@ -12,10 +12,10 @@ import { useSession } from '@/components/shell/session-context';
 import { buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/primitives';
 import { describeApiError } from '@/lib/api-client';
-import { rulesApi } from '@/lib/api/endpoints';
+import { coachingApi, rulesApi } from '@/lib/api/endpoints';
 import { formatRelative } from '@/lib/format';
 import { useLanguage } from '@/lib/i18n';
-import { readRecentChecks, type RecentCheck } from '@/lib/recent-checks';
+import type { RecentCheck } from '@/lib/recent-checks';
 import { SEVERITY_META } from '@/lib/status';
 import { useResource } from '@/lib/use-resource';
 import { cn } from '@/lib/utils';
@@ -26,8 +26,8 @@ export default function AgentHomePage() {
   const { user } = useSession();
   const { t, dir, htmlLang } = useLanguage();
   const rules = useResource(() => rulesApi.list(), []);
-  const [recent, setRecent] = React.useState<RecentCheck[]>([]);
-  React.useEffect(() => setRecent(readRecentChecks(user.id)), [user.id]);
+  const checks = useResource(() => coachingApi.listChecks({ mine: true, limit: 8 }), [user.id]);
+  const recent: RecentCheck[] = checks.data ?? [];
 
   const active = React.useMemo(
     () =>

@@ -19,7 +19,6 @@ import {
   UserPlus,
   Workflow,
 } from 'lucide-react';
-import { BarList } from '@/components/admin/charts';
 import { EmptyState, ErrorState, PageHeader, Panel, StatStrip } from '@/components/admin/page';
 import { StatusBadge } from '@/components/admin/status-badge';
 import { TenantMonogram } from '@/components/admin/tenants/monogram';
@@ -28,7 +27,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/primitives';
 import { describeApiError } from '@/lib/api-client';
 import { analyticsApi, policiesApi, rulesApi, tenantsApi } from '@/lib/api/endpoints';
-import { formatDate, formatNumber, formatPercent, formatRelative, formatUsd, humanizeEnum } from '@/lib/format';
+import { formatDate, formatNumber, formatRelative, humanizeEnum } from '@/lib/format';
 import { tenantDisplayStatus } from '@/lib/status';
 import { useResource } from '@/lib/use-resource';
 import { cn } from '@/lib/utils';
@@ -153,46 +152,40 @@ function PlatformOverview() {
  * ------------------------------------------------------------------------- */
 
 function TenantOverview() {
-  const kpis = useResource(() => analyticsApi.kpis(), []);
   const rules = useResource(() => rulesApi.list(), []);
   const packs = useResource(() => policiesApi.listPacks(), []);
 
   const activeRules = (rules.data ?? []).filter((r) => r.activeVersion).length;
   const draftRules = (rules.data ?? []).length - activeRules;
   const blockingRules = (rules.data ?? []).filter((r) => r.activeVersion?.nonOverridable).length;
-  const k = kpis.data;
-  const topClauses = (k?.violationsByClause ?? []).slice().sort((a, b) => b.violationCount - a.violationCount).slice(0, 6);
 
   return (
     <>
-      {kpis.error ? (
-        <ErrorState title="Compliance metrics are unavailable" message={describeApiError(kpis.error)} onRetry={() => void kpis.reload()} />
-      ) : (
-        <StatStrip
-          loading={kpis.initialLoading}
-          items={[
-            {
-              label: 'Adherence',
-              icon: ShieldCheck,
-              value: k ? `${k.adherencePercentage.toFixed(1)}%` : '—',
-              hint: 'Checks with no violation',
-            },
-            { label: 'Checks run', icon: ListChecks, value: k ? formatNumber(k.totalChecks) : '—' },
-            {
-              label: 'Flagged',
-              icon: OctagonAlert,
-              value: k ? formatNumber(k.flaggedChecks) : '—',
-              tone: k && k.flaggedChecks > 0 ? 'warning' : 'default',
-            },
-            {
-              label: 'Override ratio',
-              icon: Activity,
-              value: k ? formatPercent(k.overrideRatio, 1) : '—',
-              hint: k ? `Cost per resolution ${formatUsd(k.costPerResolutionUsd)}` : undefined,
-            },
-          ]}
-        />
-      )}
+      <StatStrip
+        items={[
+          {
+            label: 'Adherence',
+            icon: ShieldCheck,
+            value: '—',
+            tone: 'muted',
+            hint: 'M9 Analytics backend disabled',
+          },
+          { label: 'Checks run', icon: ListChecks, value: '—', tone: 'muted' },
+          {
+            label: 'Flagged',
+            icon: OctagonAlert,
+            value: '—',
+            tone: 'muted',
+          },
+          {
+            label: 'Override ratio',
+            icon: Activity,
+            value: '—',
+            tone: 'muted',
+            hint: 'M7/M9 backend disabled',
+          },
+        ]}
+      />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <Panel
@@ -200,38 +193,11 @@ function TenantOverview() {
           description="Policy clauses cited most often by flagged checks."
           bodyClassName="px-5 pb-5"
         >
-          {kpis.initialLoading ? (
-            <div className="space-y-4">
-              {Array.from({ length: 4 }, (_, i) => (
-                <Skeleton key={i} className="h-8 w-full" />
-              ))}
-            </div>
-          ) : topClauses.length === 0 ? (
-            <EmptyState
-              icon={CheckCircle2}
-              title={k && k.totalChecks > 0 ? 'No clause violations' : 'No checks yet'}
-              description={
-                k && k.totalChecks > 0
-                  ? 'Every check so far has passed the active rules.'
-                  : 'Violations appear here once agents start submitting work for compliance checks.'
-              }
-            />
-          ) : (
-            <BarList
-              label="Violations by clause"
-              format={formatNumber}
-              items={topClauses.map((c) => ({
-                key: c.clauseId,
-                value: c.violationCount,
-                label: (
-                  <>
-                    {c.sectionNo ? <span className="tabular mr-1.5 text-muted-foreground">§{c.sectionNo}</span> : null}
-                    {c.heading ?? 'Untitled clause'}
-                  </>
-                ),
-              }))}
-            />
-          )}
+          <EmptyState
+            icon={CheckCircle2}
+            title="Analytics metrics disabled"
+            description="M9 Analytics & Risk backend has been removed. Active rules and policy packs remain live on the right."
+          />
         </Panel>
 
         <div className="space-y-6">

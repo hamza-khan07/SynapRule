@@ -3,13 +3,17 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import {
   DomainEventTypes,
+  Language,
   RoleName,
   TenantStatus,
   createDomainEvent,
   type AuthUserDto,
   type CreateTenantRequest,
+  type CreateUserRequest,
   type DomainEventBusPort,
+  type TeamDto,
   type TenantDto,
+  type UpdateUserRequest,
   type UserDto,
 } from '@synaprule/shared';
 import {
@@ -288,6 +292,155 @@ export class TenancyIdentityService {
 
   public async listUsersByTenant(tenantId: string): Promise<UserDto[]> {
     return this.deps.repository.listUsersByTenant(tenantId);
+  }
+
+  public async listAllNonPlatformUsers(): Promise<UserDto[]> {
+    if (!this.deps.repository.listAllNonPlatformUsers) {
+      return [];
+    }
+    return this.deps.repository.listAllNonPlatformUsers();
+  }
+
+  public async listTeamsByTenant(tenantId: string): Promise<TeamDto[]> {
+    if (!this.deps.repository.listTeamsByTenant) {
+      return [];
+    }
+    return this.deps.repository.listTeamsByTenant(tenantId);
+  }
+
+  public async createUser(actor: AuthUserDto, input: CreateUserRequest): Promise<UserDto> {
+    if (input.role === RoleName.PLATFORM_SUPER_ADMIN) {
+      throw new ForbiddenError('Cannot assign PLATFORM_SUPER_ADMIN via workspace user management');
+    }
+    if (!this.deps.repository.createUser) {
+      throw new Error('User creation is not supported by repository');
+    }
+
+    let targetTenantId = actor.tenantId;
+    if (actor.role === RoleName.PLATFORM_SUPER_ADMIN) {
+      if (!input.tenantId) {
+        throw new BadRequestError('tenantId is required when creating a user as Super Admin');
+      }
+      const targetTenant = await this.deps.repository.getTenantById(input.tenantId);
+      if (!targetTenant) {
+        throw new NotFoundError('Target tenant not found');
+      }
+      if (targetTenant.slug === PLATFORM_TENANT_SLUG) {
+        throw new BadRequestError('Cannot add workspace users to platform tenant');
+      }
+      targetTenantId = targetTenant.id;
+    } else if (input.tenantId && input.tenantId !== actor.tenantId) {
+      throw new ForbiddenError('Cross-tenant user creation is prohibited', 'CROSS_TENANT_ACCESS');
+    }
+
+    const passwordHash = await bcrypt.hash(input.password, PASSWORD_BCRYPT_COST);
+    const created = await this.deps.repository.createUser({
+      tenantId: targetTenantId,
+      email: input.email,
+      fullName: input.fullName,
+      passwordHash,
+      role: input.role,
+      teamId: input.teamId ?? null,
+      language: input.language ?? Language.EN,
+    });
+
+    await this.deps.eventBus.publish(
+      createDomainEvent({
+        type: DomainEventTypes.USER_CREATED,
+        tenantId: created.tenantId,
+        actorUserId: actor.id,
+        payload: {
+          userId: created.id,
+          role: created.role,
+          teamId: created.teamId,
+        },
+      }),
+    );
+
+    return created;
+  }
+
+  public async updateUser(
+    actor: AuthUserDto,
+    targetUserId: string,
+    input: UpdateUserRequest,
+  ): Promise<UserDto> {
+    if (input.role === RoleName.PLATFORM_SUPER_ADMIN) {
+      throw new ForbiddenError('Cannot assign PLATFORM_SUPER_ADMIN role');
+    }
+    if (actor.id === targetUserId && input.isActive === false) {
+      throw new BadRequestError('You cannot deactivate your own account', undefined, 'SELF_DEACTIVATE');
+    }
+    if (!this.deps.repository.updateUser) {
+      throw new Error('User updates are not supported by repository');
+    }
+
+    let targetTenantId = actor.tenantId;
+    if (actor.role === RoleName.PLATFORM_SUPER_ADMIN) {
+      const resolvedTenantId = this.deps.repository.findNonPlatformUserTenantId
+        ? await this.deps.repository.findNonPlatformUserTenantId(targetUserId)
+        : null;
+      if (!resolvedTenantId) {
+        throw new NotFoundError('User not found');
+      }
+      targetTenantId = resolvedTenantId;
+    }
+
+    const result = await this.deps.repository.updateUser({
+      tenantId: targetTenantId,
+      userId: targetUserId,
+      fullName: input.fullName,
+      role: input.role,
+      teamId: input.teamId,
+      isActive: input.isActive,
+      language: input.language,
+    });
+    if (!result) {
+      throw new NotFoundError('User not found');
+    }
+
+    if (input.role !== undefined && input.role !== result.previous.role) {
+      await this.deps.eventBus.publish(
+        createDomainEvent({
+          type: DomainEventTypes.USER_ROLE_CHANGED,
+          tenantId: targetTenantId,
+          actorUserId: actor.id,
+          payload: {
+            userId: result.updated.id,
+            previousRole: result.previous.role,
+            newRole: result.updated.role,
+            tokenVersion: result.newTokenVersion,
+          },
+        }),
+      );
+    }
+
+    if (input.isActive === false && result.previous.isActive) {
+      await this.deps.eventBus.publish(
+        createDomainEvent({
+          type: DomainEventTypes.USER_DEACTIVATED,
+          tenantId: targetTenantId,
+          actorUserId: actor.id,
+          payload: {
+            userId: result.updated.id,
+            tokenVersion: result.newTokenVersion,
+          },
+        }),
+      );
+    }
+
+    return result.updated;
+  }
+
+  public async updateMyLanguage(actor: AuthUserDto, language: Language): Promise<AuthUserDto> {
+    if (!this.deps.repository.updateUserLanguage) {
+      throw new Error('User preference updates are not supported by repository');
+    }
+    const updated = await this.deps.repository.updateUserLanguage(actor.tenantId, actor.id, language);
+    if (!updated) {
+      throw new NotFoundError('User not found');
+    }
+    return updated;
   }
 
   public async createTenant(

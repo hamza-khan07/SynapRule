@@ -56,6 +56,20 @@ export const CoachingCheckResponseSchema = z.object({
 });
 export type CoachingCheckResponse = z.infer<typeof CoachingCheckResponseSchema>;
 
+export const CoachingCheckSummaryDtoSchema = z.object({
+  checkId: UuidSchema,
+  submissionId: UuidSchema,
+  taskType: z.string().min(1),
+  submissionStatus: SubmissionStatusSchema,
+  checkStatus: CheckStatusSchema,
+  tierUsed: ModelTierSchema,
+  confidence: z.number().min(0).max(1),
+  abstained: z.boolean(),
+  flagCount: z.number().int().nonnegative(),
+  createdAt: IsoDateTimeSchema,
+});
+export type CoachingCheckSummaryDto = z.infer<typeof CoachingCheckSummaryDtoSchema>;
+
 export const AskPolicyRequestSchema = z.object({
   question: z.string().trim().min(2).max(2000),
   policyPackId: UuidSchema.optional(),
