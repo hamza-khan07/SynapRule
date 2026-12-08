@@ -146,6 +146,7 @@ export const policiesApi = {
     apiClient
       .get<{ items: PolicyDocumentSummaryDto[] }>(`${V1}/policies/packs/${packId}/documents`)
       .then((r) => r.items),
+  deleteDocument: (documentId: string) => apiClient.delete<void>(`${V1}/policies/documents/${documentId}`),
   getVersionStatus: (versionId: string) =>
     apiClient
       .get<{ version: DocumentVersionDto }>(`${V1}/policies/documents/versions/${versionId}/status`)

@@ -160,6 +160,16 @@ export class PolicyManagementService {
     }
   }
 
+  public async deleteDocument(tenantId: string, documentId: string): Promise<void> {
+    const { deleted, objectKeys } = await this.deps.repository.deleteDocument(tenantId, documentId);
+    if (!deleted) {
+      throw new NotFoundError('Policy document not found');
+    }
+    if (objectKeys.length > 0) {
+      await Promise.allSettled(objectKeys.map((key) => this.deps.storage.deleteObject(key)));
+    }
+  }
+
   public async uploadPolicyDocument(
     input: UploadPolicyDocumentInput,
   ): Promise<{ documentId: string; version: DocumentVersionDto }> {

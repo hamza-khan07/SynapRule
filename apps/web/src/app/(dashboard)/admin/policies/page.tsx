@@ -10,10 +10,12 @@ import {
   MoreHorizontal,
   RotateCcw,
   SearchX,
+  Trash2,
   Upload,
   XCircle,
 } from 'lucide-react';
 import type { DocumentType } from '@synaprule/shared';
+import { ConfirmDialog } from '@/components/admin/confirm-dialog';
 import { CreatePackDialog } from '@/components/admin/policies/create-pack-dialog';
 import { DocumentDrawer } from '@/components/admin/policies/document-drawer';
 import { Dropzone, UploadDialog, UploadQueue } from '@/components/admin/policies/upload';
@@ -48,6 +50,7 @@ import { Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, Ta
 import { Tooltip } from '@/components/ui/tooltip';
 import { toast } from '@/components/ui/toaster';
 import { describeApiError } from '@/lib/api-client';
+import { policiesApi } from '@/lib/api/endpoints';
 import { consumeQueryFlag } from '@/lib/form';
 import { formatBytes, formatDate } from '@/lib/format';
 import { documentDisplayStatus, isDocumentInFlight, type DisplayStatus } from '@/lib/status';
@@ -72,6 +75,7 @@ export default function PoliciesPage() {
   } | null>(null);
   const [packDialogOpen, setPackDialogOpen] = React.useState(false);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = React.useState<DocumentRow | null>(null);
   const uploadInputRef = React.useRef<HTMLInputElement>(null);
   const retryInputRef = React.useRef<HTMLInputElement>(null);
 
@@ -143,6 +147,24 @@ export default function PoliciesPage() {
     // The original bytes are not kept in the browser: ask for the file again.
     setRetryContext(context);
     retryInputRef.current?.click();
+  }
+
+  async function confirmDeleteDocument() {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    try {
+      await policiesApi.deleteDocument(target.document.id);
+      documents.mutate((prev) => (prev ?? []).filter((r) => r.document.id !== target.document.id));
+      if (selectedId === target.document.id) {
+        setSelectedId(null);
+      }
+      toast.success('Document deleted', {
+        description: `${target.document.title} and its extracted clauses were removed.`,
+      });
+    } catch (err) {
+      toast.error('Could not delete document', { description: describeApiError(err) });
+      throw err;
+    }
   }
 
   const filtersActive = query !== '' || packFilter !== 'all' || statusFilter !== 'all' || dateFilter !== 'all';
@@ -353,6 +375,11 @@ export default function PoliciesPage() {
                                 <RotateCcw aria-hidden="true" /> Retry processing
                               </DropdownMenuItem>
                             ) : null}
+                            {isTenantAdmin ? (
+                              <DropdownMenuItem tone="danger" onSelect={() => setDeleteTarget(row)}>
+                                <Trash2 aria-hidden="true" /> Delete
+                              </DropdownMenuItem>
+                            ) : null}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
@@ -401,8 +428,24 @@ export default function PoliciesPage() {
       <DocumentDrawer
         row={selected}
         canRetry={isTenantAdmin}
+        canDelete={isTenantAdmin}
         onOpenChange={(open) => (!open ? setSelectedId(null) : undefined)}
         onRetry={requestRetry}
+        onDelete={(row) => setDeleteTarget(row)}
+      />
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => (!open ? setDeleteTarget(null) : undefined)}
+        title="Delete policy document?"
+        description={
+          deleteTarget
+            ? `Permanently delete "${deleteTarget.document.title}" (${deleteTarget.document.versions.length} version${deleteTarget.document.versions.length === 1 ? '' : 's'}) and all extracted clauses? This cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete document"
+        tone="danger"
+        onConfirm={() => confirmDeleteDocument()}
       />
     </section>
   );

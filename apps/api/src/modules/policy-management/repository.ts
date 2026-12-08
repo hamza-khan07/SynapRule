@@ -79,6 +79,10 @@ export interface PolicyManagementRepository {
     input: UpdatePolicyPackInput,
   ): Promise<PolicyPackDto | null>;
   deletePolicyPack(tenantId: string, policyPackId: string): Promise<boolean>;
+  deleteDocument(
+    tenantId: string,
+    documentId: string,
+  ): Promise<{ deleted: boolean; objectKeys: string[] }>;
   createUploadedDocumentVersion(
     input: CreateUploadedDocumentInput,
   ): Promise<{ documentId: string; version: DocumentVersionWithObjectKey }>;
@@ -289,6 +293,49 @@ export class PrismaPolicyManagementRepository implements PolicyManagementReposit
       },
       this.dbOptions,
     );
+  }
+
+  public async deleteDocument(
+    tenantId: string,
+    documentId: string,
+  ): Promise<{ deleted: boolean; objectKeys: string[] }> {
+    try {
+      return await withTenantTransaction(
+        this.prisma,
+        tenantId,
+        async (tx) => {
+          const existing = await tx.policyDocument.findFirst({
+            where: { id: documentId },
+            include: { versions: { select: { objectKey: true } } },
+          });
+          if (!existing) {
+            return { deleted: false, objectKeys: [] };
+          }
+
+          await tx.citation.deleteMany({
+            where: { clause: { documentVersion: { documentId } } },
+          });
+
+          await tx.policyDocument.delete({ where: { id: documentId } });
+          return {
+            deleted: true,
+            objectKeys: existing.versions
+              .map((v) => v.objectKey)
+              .filter((k): k is string => Boolean(k)),
+          };
+        },
+        this.dbOptions,
+      );
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2003') {
+        throw new ConflictError(
+          'Cannot delete document because it is referenced by existing records',
+          undefined,
+          'DOCUMENT_IN_USE',
+        );
+      }
+      throw err;
+    }
   }
 
   public async createUploadedDocumentVersion(

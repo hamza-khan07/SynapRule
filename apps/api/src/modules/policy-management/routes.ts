@@ -6,6 +6,7 @@ import type { AuthMiddleware } from '../tenancy-identity/index.js';
 import { PolicyManagementController, UpdatePolicyPackRequestSchema } from './controller.js';
 
 const PackIdParamsSchema = z.object({ packId: UuidSchema });
+const DocumentIdParamsSchema = z.object({ documentId: UuidSchema });
 const VersionIdParamsSchema = z.object({ versionId: UuidSchema });
 
 /**
@@ -96,6 +97,15 @@ export function createPolicyManagementRouter(
     auth.requireRole(RoleName.TENANT_ADMIN),
     express.raw({ type: 'multipart/form-data', limit: '52mb' }),
     controller.uploadDocument,
+  );
+
+  router.delete(
+    '/documents/:documentId',
+    auth.authenticate,
+    tenantGuard,
+    auth.requireRole(RoleName.TENANT_ADMIN),
+    validateRequest({ params: DocumentIdParamsSchema }),
+    controller.deleteDocument,
   );
 
   router.get(

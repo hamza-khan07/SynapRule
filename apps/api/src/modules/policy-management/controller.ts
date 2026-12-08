@@ -98,6 +98,17 @@ export class PolicyManagementController {
     }
   };
 
+  public deleteDocument = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) throw new UnauthorizedError('Authentication required');
+      const documentId = extractUuidParam(req, 'documentId');
+      await this.service.deleteDocument(req.auth.user.tenantId, documentId);
+      res.status(204).send();
+    } catch (err) {
+      next(err);
+    }
+  };
+
   public listDocuments = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       if (!req.auth) throw new UnauthorizedError('Authentication required');

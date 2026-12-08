@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { AlertOctagon, FileText, ListTree, RotateCcw } from 'lucide-react';
+import { AlertOctagon, FileText, ListTree, RotateCcw, Trash2 } from 'lucide-react';
 import { DetailList, EmptyState, ErrorState, SearchInput } from '@/components/admin/page';
 import { StatusBadge } from '@/components/admin/status-badge';
 import { Alert } from '@/components/ui/alert';
@@ -20,24 +20,40 @@ import type { DocumentRow } from './use-policy-library';
 export function DocumentDrawer({
   row,
   canRetry,
+  canDelete = false,
   onOpenChange,
   onRetry,
+  onDelete,
 }: {
   row: DocumentRow | null;
   canRetry: boolean;
+  canDelete?: boolean;
   onOpenChange: (open: boolean) => void;
   onRetry: (row: DocumentRow) => void;
+  onDelete?: (row: DocumentRow) => void;
 }) {
   return (
     <Sheet open={row !== null} onOpenChange={onOpenChange}>
       <SheetContent width="lg" aria-describedby={undefined}>
-        {row ? <DrawerBody row={row} canRetry={canRetry} onRetry={onRetry} /> : null}
+        {row ? <DrawerBody row={row} canRetry={canRetry} canDelete={canDelete} onRetry={onRetry} onDelete={onDelete} /> : null}
       </SheetContent>
     </Sheet>
   );
 }
 
-function DrawerBody({ row, canRetry, onRetry }: { row: DocumentRow; canRetry: boolean; onRetry: (row: DocumentRow) => void }) {
+function DrawerBody({
+  row,
+  canRetry,
+  canDelete,
+  onRetry,
+  onDelete,
+}: {
+  row: DocumentRow;
+  canRetry: boolean;
+  canDelete: boolean;
+  onRetry: (row: DocumentRow) => void;
+  onDelete?: (row: DocumentRow) => void;
+}) {
   const { document, pack, latest } = row;
   const failed = latest.status === 'FAILED' || latest.status === 'QUARANTINED';
   const completed = latest.status === 'INDEXED' || latest.status === 'PUBLISHED';
@@ -103,12 +119,20 @@ function DrawerBody({ row, canRetry, onRetry }: { row: DocumentRow; canRetry: bo
 
         {completed ? <ClausePreview versionId={latest.id} /> : null}
       </SheetBody>
-      {failed && canRetry ? (
+      {(failed && canRetry) || (canDelete && onDelete) ? (
         <SheetFooter>
-          <Button onClick={() => onRetry(row)}>
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            Retry processing
-          </Button>
+          {canDelete && onDelete ? (
+            <Button variant="destructive" onClick={() => onDelete(row)}>
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              Delete document
+            </Button>
+          ) : null}
+          {failed && canRetry ? (
+            <Button onClick={() => onRetry(row)}>
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Retry processing
+            </Button>
+          ) : null}
         </SheetFooter>
       ) : null}
     </>

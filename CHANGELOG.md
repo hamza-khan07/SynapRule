@@ -2,6 +2,13 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.26-policy-document-delete] - 2026-12-08
+### Added
+- **Policy Document Deletion (`apps/api`, `apps/web`)**:
+  - Added `DELETE /api/v1/policies/documents/:documentId` in [`apps/api/src/modules/policy-management/`](apps/api/src/modules/policy-management/routes.ts) (`RoleName.TENANT_ADMIN` + `FORCE ROW LEVEL SECURITY` tenant isolation), checking for active coaching `Citation` references (`409` `DOCUMENT_IN_USE`), cascading `document_version` / `clause` / `rule_clause` rows, and removing stored files from MinIO via `storage.deleteObject`.
+  - Added `policiesApi.deleteDocument` in [`apps/web/src/lib/api/endpoints.ts`](apps/web/src/lib/api/endpoints.ts), a destructive `Delete` item in the three-dots (`...`) action menu on [`/admin/policies`](apps/web/src/app/(dashboard)/admin/policies/page.tsx), and a `Delete document` button in [`DocumentDrawer`](apps/web/src/components/admin/policies/document-drawer.tsx), backed by [`ConfirmDialog`](apps/web/src/components/admin/confirm-dialog.tsx).
+  - Added unit tests covering `204`, MinIO deletion, `404`, `409 DOCUMENT_IN_USE`, and `403` RBAC in [`apps/api/tests/unit/policy-management.test.ts`](apps/api/tests/unit/policy-management.test.ts).
+
 ## [0.1.25-remove-m7-m9-m10-backend] - 2026-12-08
 ### Removed
 - Removed M7 (`oversight-audit`), M9 (`analytics-risk`), and M10 (`integration-notification` / notifications) backend modules, routes, services, ledger subscriber, cross-module coaching oversight hooks, and associated backend tests while preserving all frontend dashboards and database tables:

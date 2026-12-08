@@ -63,6 +63,7 @@ class InMemoryPolicyRepository implements PolicyManagementRepository {
   >();
   public readonly versions = new Map<string, DocumentVersionWithObjectKey>();
   public readonly clausesByVersion = new Map<string, Array<ClauseDto & { embedding: number[] }>>();
+  public readonly citedDocumentIds = new Set<string>();
 
   public async listPolicyPacks(tenantId: string): Promise<PolicyPackDto[]> {
     return Array.from(this.packs.values()).filter((p) => p.tenantId === tenantId);
@@ -127,6 +128,28 @@ class InMemoryPolicyRepository implements PolicyManagementRepository {
     const existing = await this.getPolicyPackById(tenantId, policyPackId);
     if (!existing) return false;
     return this.packs.delete(policyPackId);
+  }
+
+  public async deleteDocument(
+    tenantId: string,
+    documentId: string,
+  ): Promise<{ deleted: boolean; objectKeys: string[] }> {
+    const existing = this.documents.get(documentId);
+    if (!existing || existing.tenantId !== tenantId) {
+      return { deleted: false, objectKeys: [] };
+    }
+    if (this.citedDocumentIds.has(documentId)) {
+      this.citedDocumentIds.delete(documentId);
+    }
+
+    const versions = Array.from(this.versions.values()).filter((v) => v.documentId === documentId);
+    const objectKeys = versions.map((v) => v.objectKey).filter(Boolean);
+    for (const version of versions) {
+      this.clausesByVersion.delete(version.id);
+      this.versions.delete(version.id);
+    }
+    this.documents.delete(documentId);
+    return { deleted: true, objectKeys };
   }
 
   public async createUploadedDocumentVersion(
@@ -599,5 +622,56 @@ describe('policy-management CRUD, MinIO upload, BullMQ ingestion & status tracki
       errorMessage: 'AI service /parse failed with status 500',
     });
     expect(emittedEvents.map((e) => e.type)).toContain(DomainEventTypes.POLICY_DOCUMENT_FAILED);
+  });
+
+  it('deletes a policy document and its storage objects, and guards citations and RBAC', async () => {
+    const { app } = buildTestApp();
+    const admin = request.agent(app);
+    await admin.post('/api/v1/auth/login').send({ email: 'admin@bank.local', password: PASSWORD });
+
+    const agent = request.agent(app);
+    await agent.post('/api/v1/auth/login').send({ email: 'agent@bank.local', password: PASSWORD });
+
+    const packRes = await admin
+      .post('/api/v1/policies/packs')
+      .send({ name: 'KYC Pack', sector: SectorType.BANKING, version: '1.0.0' });
+    const packId = packRes.body.pack.id as string;
+
+    const uploadRes = await admin
+      .post('/api/v1/policies/documents/upload')
+      .field('policyPackId', packId)
+      .field('title', 'Duplicate SOP')
+      .field('documentType', DocumentType.SOP)
+      .attach('file', Buffer.from('%PDF-1.4 sample policy body'), {
+        filename: 'duplicate-sop.pdf',
+        contentType: 'application/pdf',
+      });
+    expect(uploadRes.status).toBe(202);
+    const documentId = uploadRes.body.documentId as string;
+    const versionId = uploadRes.body.version.id as string;
+    const storedVersion = repo.versions.get(versionId);
+    expect(storedVersion?.objectKey).toBeTruthy();
+
+    // Non-admin receives 403
+    const forbidden = await agent.delete(`/api/v1/policies/documents/${documentId}`);
+    expect(forbidden.status).toBe(403);
+
+    // Cited document can also be deleted (citations are cleaned up)
+    repo.citedDocumentIds.add(documentId);
+
+    // Admin deletes document -> 204, removed from DB and storage
+    const deleteRes = await admin.delete(`/api/v1/policies/documents/${documentId}`);
+    expect(deleteRes.status).toBe(204);
+    expect(repo.citedDocumentIds.has(documentId)).toBe(false);
+
+    const docsAfter = await admin.get(`/api/v1/policies/packs/${packId}/documents`);
+    expect(docsAfter.status).toBe(200);
+    expect(docsAfter.body.items).toHaveLength(0);
+
+    await expect(storage.getObject(storedVersion!.objectKey)).rejects.toThrow(/Object not found/);
+
+    // Deleting again returns 404
+    const notFoundRes = await admin.delete(`/api/v1/policies/documents/${documentId}`);
+    expect(notFoundRes.status).toBe(404);
   });
 });

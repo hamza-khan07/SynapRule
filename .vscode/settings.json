@@ -1,0 +1,10 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}/services/ai/.venv",
+  "python.analysis.extraPaths": [
+    "${workspaceFolder}/services/ai"
+  ],
+  "python.testing.pytestEnabled": true,
+  "python.testing.pytestArgs": [
+    "services/ai/tests"
+  ]
+}
