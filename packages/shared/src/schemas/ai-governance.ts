@@ -48,3 +48,18 @@ export const AiUsageLogDtoSchema = z.object({
   createdAt: IsoDateTimeSchema,
 });
 export type AiUsageLogDto = z.infer<typeof AiUsageLogDtoSchema>;
+
+export const DailySpendPointDtoSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  costUsd: z.number().nonnegative(),
+  requests: z.number().int().nonnegative(),
+});
+export type DailySpendPointDto = z.infer<typeof DailySpendPointDtoSchema>;
+
+export const AiGovernanceUsageResponseSchema = z.object({
+  tenantId: UuidSchema,
+  days: z.number().int().min(1).max(90),
+  totalUsd: z.number().nonnegative(),
+  series: z.array(DailySpendPointDtoSchema),
+});
+export type AiGovernanceUsageResponse = z.infer<typeof AiGovernanceUsageResponseSchema>;

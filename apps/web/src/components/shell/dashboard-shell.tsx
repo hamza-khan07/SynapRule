@@ -16,7 +16,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import type { AuthUserDto } from '@synaprule/shared';
+import type { AuthUserDto, NotificationDto } from '@synaprule/shared';
 import { Button } from '@/components/ui/button';
 import { DialogOverlay } from '@/components/ui/dialog';
 import {
@@ -31,7 +31,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Skeleton } from '@/components/ui/primitives';
 import { Tooltip, TooltipProvider } from '@/components/ui/tooltip';
 import { ApiClientError, apiClient, type NavigationMenuKey } from '@/lib/api-client';
-import { initials } from '@/lib/format';
+import { formatRelative, initials } from '@/lib/format';
 import { ROLE_LABELS, buildShellNav, type ShellNavItem } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { CommandPalette, type CommandItem } from './command-palette';
@@ -507,26 +507,83 @@ export function Avatar({ name, size = 'md' }: { name: string; size?: 'md' | 'lg'
 }
 
 function NotificationsButton() {
+  const [items, setItems] = React.useState<NotificationDto[]>([]);
+  const [open, setOpen] = React.useState(false);
+
+  const unreadCount = items.filter((item) => item.readAt === null).length;
+
+  function markOne(id: string) {
+    const nowIso = new Date().toISOString();
+    setItems((prev) => prev.map((n) => (n.id === id ? { ...n, readAt: n.readAt ?? nowIso } : n)));
+  }
+
+  function markAll() {
+    const nowIso = new Date().toISOString();
+    setItems((prev) => prev.map((n) => (n.readAt ? n : { ...n, readAt: nowIso })));
+  }
+
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label="Notifications">
+        <Button variant="ghost" size="icon-sm" className="relative" aria-label="Notifications">
           <Bell className="h-4 w-4" aria-hidden="true" />
+          {unreadCount > 0 ? (
+            <span
+              className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary"
+              aria-label={`${unreadCount} unread`}
+            />
+          ) : null}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-80">
         <div className="flex items-center justify-between border-b px-4 py-3">
-          <p className="text-[13px] font-semibold">Notifications</p>
-        </div>
-        <div className="flex flex-col items-center px-6 py-8 text-center">
-          <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg border bg-muted/50">
-            <Bell className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-          </div>
-          <p className="text-[13px] font-medium">You&apos;re all caught up</p>
-          <p className="mt-1 text-xs leading-4 text-muted-foreground">
-            Escalations and ingestion alerts will appear here once the notification service is enabled.
+          <p className="text-[13px] font-semibold">
+            Notifications{unreadCount > 0 ? ` (${unreadCount})` : ''}
           </p>
+          {unreadCount > 0 ? (
+            <button
+              type="button"
+              onClick={markAll}
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              Mark all read
+            </button>
+          ) : null}
         </div>
+        {items.length === 0 ? (
+          <div className="flex flex-col items-center px-6 py-8 text-center">
+            <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg border bg-muted/50">
+              <Bell className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            </div>
+            <p className="text-[13px] font-medium">Notifications backend disabled</p>
+            <p className="mt-1 text-xs leading-4 text-muted-foreground">
+              M10 notification endpoints have been removed.
+            </p>
+          </div>
+        ) : (
+          <ul className="max-h-80 divide-y overflow-y-auto">
+            {items.map((n) => (
+              <li key={n.id}>
+                <button
+                  type="button"
+                  onClick={() => markOne(n.id)}
+                  className={cn(
+                    'flex w-full flex-col gap-0.5 px-4 py-3 text-left transition-colors hover:bg-muted/40',
+                    n.readAt === null && 'bg-primary/[0.04]',
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-[13px] font-medium">{n.title}</span>
+                    <span className="shrink-0 text-[11px] text-muted-foreground">
+                      {formatRelative(n.createdAt)}
+                    </span>
+                  </div>
+                  <p className="text-xs leading-4 text-muted-foreground">{n.body}</p>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </PopoverContent>
     </Popover>
   );

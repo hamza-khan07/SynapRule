@@ -2,9 +2,12 @@ import type { NextFunction, Request, Response } from 'express';
 import {
   TenantStatus,
   type CreateTenantRequest,
+  type CreateUserRequest,
   type LoginRequest,
   type LoginResponse,
+  type UpdateMyPreferencesRequest,
   type UpdateTenantStatusRequest,
+  type UpdateUserRequest,
 } from '@synaprule/shared';
 import { BadRequestError, UnauthorizedError } from '../../shared/errors/app-error.js';
 import { getAllowedMenusForRole } from './middleware.js';
@@ -193,6 +196,76 @@ export class TenancyIdentityController {
       }
       const items = await this.options.service.listUsersByTenant(req.auth.user.tenantId);
       res.status(200).json({ items });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public listAdminUsers = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) {
+        throw new UnauthorizedError('Authentication required');
+      }
+      const items = await this.options.service.listAllNonPlatformUsers();
+      res.status(200).json({ items });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public createUser = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) {
+        throw new UnauthorizedError('Authentication required');
+      }
+      const body = req.body as CreateUserRequest;
+      const user = await this.options.service.createUser(req.auth.user, body);
+      res.status(201).json({ user });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public updateUser = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) {
+        throw new UnauthorizedError('Authentication required');
+      }
+      const userId = req.params.userId;
+      if (typeof userId !== 'string' || userId.length === 0) {
+        throw new BadRequestError('User identifier required', undefined, 'INVALID_USER_ID');
+      }
+      const body = req.body as UpdateUserRequest;
+      const user = await this.options.service.updateUser(req.auth.user, userId, body);
+      res.status(200).json({ user });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public listTeams = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) {
+        throw new UnauthorizedError('Authentication required');
+      }
+      const items = await this.options.service.listTeamsByTenant(req.auth.user.tenantId);
+      res.status(200).json({ items });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public updateMe = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) {
+        throw new UnauthorizedError('Authentication required');
+      }
+      const body = req.body as UpdateMyPreferencesRequest;
+      const user = await this.options.service.updateMyLanguage(req.auth.user, body.language);
+      res.status(200).json({
+        user,
+        allowedMenus: getAllowedMenusForRole(user.role),
+      });
     } catch (err) {
       next(err);
     }

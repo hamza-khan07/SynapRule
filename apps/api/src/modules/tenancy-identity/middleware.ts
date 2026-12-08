@@ -43,7 +43,7 @@ export type NavigationMenuKey =
  * Role-filtered navigation menus (`FR-C.3`, SRDS Table 2.1 & Table 3.14).
  */
 export const ROLE_ALLOWED_MENUS: Record<RoleName, readonly NavigationMenuKey[]> = {
-  [RoleName.PLATFORM_SUPER_ADMIN]: ['tenants', 'ai-governance'],
+  [RoleName.PLATFORM_SUPER_ADMIN]: ['tenants', 'users-roles', 'ai-governance'],
   [RoleName.TENANT_ADMIN]: ['policy-packs', 'rules-studio', 'users-roles', 'ai-governance'],
   [RoleName.COMPLIANCE_OFFICER]: ['reviewer-queue', 'policy-packs', 'analytics'],
   [RoleName.FRONTLINE_AGENT]: ['agent-home', 'task-check', 'ask-policy'],

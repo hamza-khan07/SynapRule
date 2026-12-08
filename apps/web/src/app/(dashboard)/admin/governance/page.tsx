@@ -1,10 +1,7 @@
 'use client';
 
 // FR-4.1..4.7 (UC-03): AI governance — spend budgets, confidence threshold, data sovereignty.
-// Limits are read live from the tenant record (GET /api/v1/tenants/:id). Consumption and saving
-// need endpoints that do not exist yet; see docs/ADMIN_CONSOLE.md → "Backend integration gaps".
-// TODO(FR-4.2): replace previewBudgetUsage with GET /api/v1/governance/settings (spentToday/spentMonth).
-// TODO(UC-03): persist via PUT /api/v1/governance/settings (UpdateAiGovernanceSettingsRequestSchema).
+// Loaded and persisted live via /api/v1/governance/settings and /api/v1/governance/usage.
 
 import * as React from 'react';
 import {
@@ -18,7 +15,13 @@ import {
   ShieldCheck,
   Wallet,
 } from 'lucide-react';
-import { UpdateAiGovernanceSettingsRequestSchema, type TenantDto } from '@synaprule/shared';
+import {
+  LlmProviderType,
+  UpdateAiGovernanceSettingsRequestSchema,
+  type AiGovernanceSettingsDto,
+  type AiGovernanceUsageResponse,
+  type TenantDto,
+} from '@synaprule/shared';
 import { BudgetMeter, ColumnChart, meterState } from '@/components/admin/charts';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
 import { ThresholdControl, thresholdLabel } from '@/components/admin/governance/threshold-control';
@@ -32,10 +35,9 @@ import { Input, Select } from '@/components/ui/input';
 import { Skeleton, Switch } from '@/components/ui/primitives';
 import { toast } from '@/components/ui/toaster';
 import { describeApiError } from '@/lib/api-client';
-import { tenantsApi } from '@/lib/api/endpoints';
+import { governanceApi, tenantsApi } from '@/lib/api/endpoints';
 import { consumeQueryFlag, validateWith, type FieldErrors } from '@/lib/form';
 import { formatBytes, formatDateTime, formatPercent, formatUsd } from '@/lib/format';
-import { previewBudgetUsage } from '@/lib/preview';
 import { useResource } from '@/lib/use-resource';
 
 const WARN_AT = 0.8;
@@ -65,12 +67,12 @@ function toDraft(s: GovernanceSettings): Draft {
   };
 }
 
-function pickSettings(t: TenantDto): GovernanceSettings {
+function pickSettings(s: AiGovernanceSettingsDto): GovernanceSettings {
   return {
-    budgetDaily: t.budgetDaily,
-    budgetMonthly: t.budgetMonthly,
-    confidenceThreshold: t.confidenceThreshold,
-    dataSovereign: t.dataSovereign,
+    budgetDaily: s.budgetDaily,
+    budgetMonthly: s.budgetMonthly,
+    confidenceThreshold: s.confidenceThreshold,
+    dataSovereign: s.dataSovereign,
   };
 }
 
@@ -103,9 +105,19 @@ export default function GovernancePage() {
     : ownTenant.data ?? undefined;
   const source = isSuperAdmin ? tenants : ownTenant;
 
-  // Settings applied in this browser session only (no save endpoint yet).
-  const [overrides, setOverrides] = React.useState<Record<string, GovernanceSettings>>({});
-  const settings = tenant ? overrides[tenant.id] ?? pickSettings(tenant) : null;
+  const targetTenantId = tenant?.id;
+  const liveSettings = useResource(
+    canView && targetTenantId
+      ? () => governanceApi.getSettings(isSuperAdmin ? targetTenantId : undefined)
+      : null,
+    [canView, isSuperAdmin, targetTenantId],
+  );
+  const liveUsage = useResource(
+    canView && targetTenantId
+      ? () => governanceApi.getUsage(14, isSuperAdmin ? targetTenantId : undefined)
+      : null,
+    [canView, isSuperAdmin, targetTenantId],
+  );
 
   if (!canView) {
     return (
@@ -120,7 +132,7 @@ export default function GovernancePage() {
     <section aria-labelledby="page-heading" className="space-y-6">
       <PageHeader
         title="Governance"
-        meta={<DataSourcePill source="live" detail="Limits and threshold are loaded from the tenant record. Spend figures are preview data." />}
+        meta={<DataSourcePill source="live" />}
         description="Control what the AI may spend and how confident it must be before a verdict is automated instead of sent to a reviewer."
         actions={
           isSuperAdmin ? (
@@ -148,13 +160,23 @@ export default function GovernancePage() {
         }
       />
 
-      {source.initialLoading ? (
+      {source.initialLoading || (targetTenantId && (liveSettings.initialLoading || liveUsage.initialLoading)) ? (
         <GovernanceSkeleton />
       ) : source.error ? (
         <div className="rounded-xl border bg-card shadow-panel">
           <ErrorState message={describeApiError(source.error)} onRetry={() => void source.reload()} />
         </div>
-      ) : !tenant || !settings ? (
+      ) : liveSettings.error || liveUsage.error ? (
+        <div className="rounded-xl border bg-card shadow-panel">
+          <ErrorState
+            message={describeApiError(liveSettings.error ?? liveUsage.error)}
+            onRetry={() => {
+              void liveSettings.reload();
+              void liveUsage.reload();
+            }}
+          />
+        </div>
+      ) : !tenant || !liveSettings.data || !liveUsage.data ? (
         <div className="rounded-xl border bg-card shadow-panel">
           <ErrorState
             title="No tenant to configure"
@@ -163,11 +185,25 @@ export default function GovernancePage() {
         </div>
       ) : (
         <GovernanceWorkspace
-          key={tenant.id}
+          key={`${tenant.id}:${liveSettings.data.updatedAt}`}
           tenant={tenant}
-          settings={settings}
-          appliedLocally={Boolean(overrides[tenant.id])}
-          onApply={(next) => setOverrides((o) => ({ ...o, [tenant.id]: next }))}
+          governance={liveSettings.data}
+          usage={liveUsage.data}
+          onSave={async (next) => {
+            const saved = await governanceApi.updateSettings(
+              {
+                budgetDaily: next.budgetDaily,
+                budgetMonthly: next.budgetMonthly,
+                confidenceThreshold: next.confidenceThreshold,
+                dataSovereign: next.dataSovereign,
+                providerOrder: next.dataSovereign
+                  ? [LlmProviderType.OLLAMA]
+                  : [LlmProviderType.OLLAMA, LlmProviderType.CLOUD],
+              },
+              isSuperAdmin ? tenant.id : undefined,
+            );
+            liveSettings.mutate(saved);
+          }}
         />
       )}
     </section>
@@ -176,23 +212,19 @@ export default function GovernancePage() {
 
 function GovernanceWorkspace({
   tenant,
-  settings,
-  appliedLocally,
-  onApply,
+  governance,
+  usage,
+  onSave,
 }: {
   tenant: TenantDto;
-  settings: GovernanceSettings;
-  appliedLocally: boolean;
-  onApply: (next: GovernanceSettings) => void;
+  governance: AiGovernanceSettingsDto;
+  usage: AiGovernanceUsageResponse;
+  onSave: (next: GovernanceSettings) => Promise<void>;
 }) {
+  const settings = React.useMemo(() => pickSettings(governance), [governance]);
   const [draft, setDraft] = React.useState<Draft>(() => toDraft(settings));
   const [errors, setErrors] = React.useState<FieldErrors<DraftField>>({});
   const [confirm, setConfirm] = React.useState<GovernanceSettings | null>(null);
-
-  const usage = React.useMemo(
-    () => previewBudgetUsage(settings.budgetDaily, settings.budgetMonthly),
-    [settings.budgetDaily, settings.budgetMonthly],
-  );
 
   const dirty =
     draft.budgetDaily !== String(settings.budgetDaily) ||
@@ -204,19 +236,18 @@ function GovernanceWorkspace({
   const now = new Date();
   const dayOfMonth = now.getDate();
   const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const projectedMonth = (usage.spentMonth / dayOfMonth) * daysInMonth;
-  const monthlyFraction = settings.budgetMonthly > 0 ? usage.spentMonth / settings.budgetMonthly : 0;
-  const dailyFraction = settings.budgetDaily > 0 ? usage.spentToday / settings.budgetDaily : 0;
+  const projectedMonth = (governance.spentMonth / dayOfMonth) * daysInMonth;
+  const monthlyFraction = settings.budgetMonthly > 0 ? governance.spentMonth / settings.budgetMonthly : 0;
+  const dailyFraction = settings.budgetDaily > 0 ? governance.spentToday / settings.budgetDaily : 0;
   const monthlyState = meterState(monthlyFraction, WARN_AT);
   const dailyState = meterState(dailyFraction, WARN_AT);
 
-  const chartData = usage.dailySpend.map((value, i) => {
-    const d = new Date(now);
-    d.setDate(now.getDate() - (usage.dailySpend.length - 1 - i));
+  const chartData = usage.series.map((point) => {
+    const d = new Date(`${point.date}T00:00:00Z`);
     return {
-      label: d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }),
-      tick: String(d.getDate()),
-      value,
+      label: d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }),
+      tick: String(d.getUTCDate()),
+      value: point.costUsd,
     };
   });
 
@@ -282,7 +313,7 @@ function GovernanceWorkspace({
             icon: Wallet,
             value: formatPercent(monthlyFraction),
             tone: monthlyState === 'critical' ? 'danger' : monthlyState === 'warning' ? 'warning' : 'default',
-            hint: `Preview: ${formatUsd(usage.spentMonth)} of ${formatUsd(settings.budgetMonthly)}`,
+            hint: `${formatUsd(governance.spentMonth)} of ${formatUsd(settings.budgetMonthly)}`,
           },
           {
             label: 'Confidence threshold',
@@ -314,7 +345,7 @@ function GovernanceWorkspace({
           <Panel
             title="Budget"
             description="Spend on AI model calls for compliance checks, rule compilation and coaching."
-            actions={<DataSourcePill source="preview" detail="Spend comes from the AI usage log, which has no API yet. Figures are illustrative." />}
+            actions={<DataSourcePill source="live" />}
             bodyClassName="space-y-6 px-5 pb-5"
           >
             {monthlyState !== 'ok' || dailyState !== 'ok' ? (
@@ -336,8 +367,8 @@ function GovernanceWorkspace({
             ) : null}
 
             <div className="grid gap-6 md:grid-cols-2">
-              <BudgetMeter label="Today" used={usage.spentToday} limit={settings.budgetDaily} format={formatUsd} warnAt={WARN_AT} />
-              <BudgetMeter label="This month" used={usage.spentMonth} limit={settings.budgetMonthly} format={formatUsd} warnAt={WARN_AT} />
+              <BudgetMeter label="Today" used={governance.spentToday} limit={settings.budgetDaily} format={formatUsd} warnAt={WARN_AT} />
+              <BudgetMeter label="This month" used={governance.spentMonth} limit={settings.budgetMonthly} format={formatUsd} warnAt={WARN_AT} />
             </div>
 
             <div className="space-y-3 border-t pt-5">
@@ -417,22 +448,14 @@ function GovernanceWorkspace({
             </div>
           </Panel>
 
-          <section className="rounded-xl border bg-card p-5 shadow-panel" aria-label="Apply changes">
+          <section className="rounded-xl border bg-card p-5 shadow-panel" aria-label="Save changes">
             <div className="flex items-start gap-2.5 text-xs leading-5 text-muted-foreground">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <p>
-                Saving needs the governance settings endpoint, which is not available yet. Changes you apply here update
-                this page only and are not stored.
+                Updates apply immediately to AI checks, model routing and abstention thresholds, and are recorded in the audit ledger.
               </p>
             </div>
-            {appliedLocally ? (
-              <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-warning">
-                <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                Showing unsaved values. Reload to see the stored settings.
-              </p>
-            ) : (
-              <p className="mt-3 text-xs text-muted-foreground">Stored settings last changed {formatDateTime(tenant.updatedAt)}.</p>
-            )}
+            <p className="mt-3 text-xs text-muted-foreground">Stored settings last changed {formatDateTime(governance.updatedAt)}.</p>
             <div className="mt-4 flex gap-2">
               <Button
                 variant="outline"
@@ -448,7 +471,7 @@ function GovernanceWorkspace({
               </Button>
               <Button className="flex-1" disabled={!dirty} onClick={review}>
                 <Save className="h-4 w-4" aria-hidden="true" />
-                Review changes
+                Review &amp; save
               </Button>
             </div>
           </section>
@@ -478,15 +501,20 @@ function GovernanceWorkspace({
       <ConfirmDialog
         open={confirm !== null}
         onOpenChange={(open) => !open && setConfirm(null)}
-        title={`Apply governance changes to ${tenant.name}?`}
-        description="These limits decide how much the AI may spend and which verdicts need a reviewer. Check the changes before applying them."
-        confirmLabel="Apply changes"
-        onConfirm={() => {
+        title={`Save governance changes for ${tenant.name}?`}
+        description="These limits decide how much the AI may spend and which verdicts need a reviewer. Check the changes before saving."
+        confirmLabel="Save changes"
+        onConfirm={async () => {
           if (!confirm) return;
-          onApply(confirm);
-          toast.warning('Applied to this page only: not saved', {
-            description: 'Saving needs PUT /api/v1/governance/settings, which the API does not provide yet.',
-          });
+          try {
+            await onSave(confirm);
+            toast.success('Governance settings saved', {
+              description: `Updated limits and threshold for ${tenant.name}.`,
+            });
+          } catch (err) {
+            toast.error('Settings were not saved', { description: describeApiError(err) });
+            throw err;
+          }
         }}
       >
         <table className="w-full text-[13px]">

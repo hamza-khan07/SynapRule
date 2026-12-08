@@ -1,16 +1,17 @@
 'use client';
 
-// Analytics & Risk (UC-17, FR-9.1): GET /api/v1/analytics/kpis?from&to.
-// TODO(FR-9.1): add a team filter once a teams endpoint exists (docs/ADMIN_CONSOLE.md, G-15).
+// Analytics & Risk (UC-17, FR-9.1): GET /api/v1/analytics/kpis?from&to&teamId.
 
 import * as React from 'react';
+import type { AnalyticsKpiResponse } from '@synaprule/shared';
 import { Activity, BarChart3, CircleDollarSign, ListChecks, OctagonAlert, RotateCcw, ShieldCheck } from 'lucide-react';
 import { BarList } from '@/components/admin/charts';
 import { DataSourcePill, EmptyState, ErrorState, PageHeader, Panel, StatStrip } from '@/components/admin/page';
 import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/input';
 import { Segmented, Skeleton } from '@/components/ui/primitives';
 import { describeApiError } from '@/lib/api-client';
-import { analyticsApi } from '@/lib/api/endpoints';
+import { usersApi } from '@/lib/api/endpoints';
 import { formatNumber, formatPercent, formatUsd } from '@/lib/format';
 import { useResource } from '@/lib/use-resource';
 
@@ -23,14 +24,20 @@ const RANGE_LABEL: Record<Range, string> = {
   all: 'all time',
 };
 
+const EMPTY_KPIS: AnalyticsKpiResponse = {
+  adherencePercentage: 0,
+  totalChecks: 0,
+  flaggedChecks: 0,
+  overrideRatio: 0,
+  costPerResolutionUsd: 0,
+  violationsByClause: [],
+};
+
 export default function AnalyticsPage() {
   const [range, setRange] = React.useState<Range>('30');
-  const kpis = useResource(() => {
-    if (range === 'all') return analyticsApi.kpis();
-    const to = new Date();
-    const from = new Date(to.getTime() - Number(range) * 86_400_000);
-    return analyticsApi.kpis({ from: from.toISOString(), to: to.toISOString() });
-  }, [range]);
+  const [teamId, setTeamId] = React.useState<string>('all');
+  const teams = useResource(() => usersApi.listTeams(), []);
+  const kpis = useResource<AnalyticsKpiResponse>(async () => EMPTY_KPIS, [range, teamId]);
   const k = kpis.data;
   // The API counts COMPLIANT checks for adherence and FLAGGED + ABSTAINED as flagged; the rest errored or are unfinished.
   const compliant = k ? Math.min(Math.round((k.adherencePercentage / 100) * k.totalChecks), k.totalChecks) : 0;
@@ -42,10 +49,30 @@ export default function AnalyticsPage() {
     <section aria-labelledby="page-heading" className="space-y-6">
       <PageHeader
         title="Analytics & Risk"
-        meta={<DataSourcePill source="live" />}
+        meta={
+          <DataSourcePill
+            source="preview"
+            detail="M9 Risk Intelligence & Analytics Hub backend is removed. The dashboard shell remains available with placeholder data."
+          />
+        }
         description="How consistently your teams follow policy, where they slip, and how often agents push back on the AI."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {(teams.data ?? []).length > 0 ? (
+              <Select
+                aria-label="Filter by team"
+                value={teamId}
+                onChange={(e) => setTeamId(e.target.value)}
+                className="h-8 w-44"
+              >
+                <option value="all">All teams</option>
+                {(teams.data ?? []).map((team) => (
+                  <option key={team.id} value={team.id}>
+                    {team.name}
+                  </option>
+                ))}
+              </Select>
+            ) : null}
             <Segmented
               label="Date range"
               value={range}
@@ -106,8 +133,8 @@ export default function AnalyticsPage() {
             <div className="rounded-xl border bg-card shadow-panel">
               <EmptyState
                 icon={BarChart3}
-                title={`No checks ${range === 'all' ? 'yet' : `in the ${RANGE_LABEL[range]}`}`}
-                description="Metrics appear once agents submit tasks for compliance checks."
+                title={`No metrics available (${RANGE_LABEL[range]})`}
+                description="M9 Analytics & Risk backend module has been removed; live KPIs are currently disabled."
               />
             </div>
           ) : k ? (

@@ -57,6 +57,9 @@ export interface TenancyIdentityModule {
   authRouter: Router;
   tenantsRouter: Router;
   usersRouter: Router;
+  adminUsersRouter: Router;
+  teamsRouter: Router;
+  meRouter: Router;
   meMiddleware: RequestHandler;
   meController: RequestHandler;
   authenticate: AuthMiddleware['authenticate'];
@@ -98,15 +101,16 @@ export function createTenancyIdentityModule(
     cookieSecure: options.cookieSecure,
   });
 
-  const { authRouter, tenantsRouter, usersRouter } = createTenancyIdentityRouter(
-    controller,
-    middleware,
-  );
+  const { authRouter, tenantsRouter, usersRouter, adminUsersRouter, teamsRouter, meRouter } =
+    createTenancyIdentityRouter(controller, middleware);
 
   return {
     authRouter,
     tenantsRouter,
     usersRouter,
+    adminUsersRouter,
+    teamsRouter,
+    meRouter,
     meMiddleware: middleware.authenticate,
     meController: controller.me,
     authenticate: middleware.authenticate,

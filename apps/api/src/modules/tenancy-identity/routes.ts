@@ -2,9 +2,12 @@ import { Router } from 'express';
 import { z } from 'zod';
 import {
   CreateTenantRequestSchema,
+  CreateUserRequestSchema,
   LoginRequestSchema,
   RoleName,
+  UpdateMyPreferencesRequestSchema,
   UpdateTenantStatusRequestSchema,
+  UpdateUserRequestSchema,
   UuidSchema,
 } from '@synaprule/shared';
 import { validateRequest } from '../../shared/middleware/index.js';
@@ -13,6 +16,10 @@ import type { AuthMiddleware } from './middleware.js';
 
 const TenantIdParamsSchema = z.object({
   tenantId: UuidSchema,
+});
+
+const UserIdParamsSchema = z.object({
+  userId: UuidSchema,
 });
 
 const TenantStatusReasonBodySchema = z
@@ -31,6 +38,9 @@ export function createTenancyIdentityRouter(
   authRouter: Router;
   tenantsRouter: Router;
   usersRouter: Router;
+  adminUsersRouter: Router;
+  teamsRouter: Router;
+  meRouter: Router;
 } {
   const authRouter = Router();
   authRouter.post('/login', validateRequest({ body: LoginRequestSchema }), controller.login);
@@ -99,10 +109,62 @@ export function createTenancyIdentityRouter(
     middleware.requireRole(RoleName.TENANT_ADMIN, RoleName.COMPLIANCE_OFFICER, RoleName.MANAGER),
     controller.listUsers,
   );
+  usersRouter.post(
+    '/',
+    middleware.authenticate,
+    middleware.requireTenant(),
+    middleware.requireRole(RoleName.TENANT_ADMIN, RoleName.PLATFORM_SUPER_ADMIN),
+    validateRequest({ body: CreateUserRequestSchema }),
+    controller.createUser,
+  );
+  usersRouter.patch(
+    '/:userId',
+    middleware.authenticate,
+    middleware.requireTenant(),
+    middleware.requireRole(RoleName.TENANT_ADMIN, RoleName.PLATFORM_SUPER_ADMIN),
+    validateRequest({ params: UserIdParamsSchema, body: UpdateUserRequestSchema }),
+    controller.updateUser,
+  );
+
+  const adminUsersRouter = Router();
+  adminUsersRouter.get(
+    '/',
+    middleware.authenticate,
+    middleware.requireTenant({ requirePlatformTenant: true }),
+    middleware.requireRole(RoleName.PLATFORM_SUPER_ADMIN),
+    controller.listAdminUsers,
+  );
+
+  const teamsRouter = Router();
+  teamsRouter.get(
+    '/',
+    middleware.authenticate,
+    middleware.requireTenant({ excludePlatformTenant: true }),
+    middleware.requireRole(
+      RoleName.TENANT_ADMIN,
+      RoleName.COMPLIANCE_OFFICER,
+      RoleName.MANAGER,
+      RoleName.AUDITOR,
+    ),
+    controller.listTeams,
+  );
+
+  const meRouter = Router();
+  meRouter.get('/', middleware.authenticate, middleware.requireTenant(), controller.me);
+  meRouter.patch(
+    '/',
+    middleware.authenticate,
+    middleware.requireTenant(),
+    validateRequest({ body: UpdateMyPreferencesRequestSchema }),
+    controller.updateMe,
+  );
 
   return {
     authRouter,
     tenantsRouter,
     usersRouter,
+    adminUsersRouter,
+    teamsRouter,
+    meRouter,
   };
 }

@@ -2,6 +2,23 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.25-remove-m7-m9-m10-backend] - 2026-12-08
+### Removed
+- Removed M7 (`oversight-audit`), M9 (`analytics-risk`), and M10 (`integration-notification` / notifications) backend modules, routes, services, ledger subscriber, cross-module coaching oversight hooks, and associated backend tests while preserving all frontend dashboards and database tables:
+  - Cleared [`apps/api/src/modules/oversight-audit/`](apps/api/src/modules/oversight-audit/index.ts) and [`apps/api/src/modules/analytics-risk/`](apps/api/src/modules/analytics-risk/index.ts) back to module placeholders (`integration-notification` remains placeholder).
+  - Unmounted `/api/v1/oversight/*`, `/api/v1/audit/*`, `/api/v1/analytics/*`, and `/api/v1/notifications/*` from [`apps/api/src/app.ts`](apps/api/src/app.ts) and [`apps/api/src/server.ts`](apps/api/src/server.ts).
+  - Decoupled [`coaching`](apps/api/src/modules/coaching/service.ts) abstention escalation hooks and [`tenancy-identity`](apps/api/src/modules/tenancy-identity/repository.ts) `ledger_entry` login query so M1/M3/M4/M5 functionalities continue working cleanly without M7/M9/M10.
+  - Updated [`/analytics`](apps/web/src/app/(dashboard)/analytics/page.tsx), [`/audit`](apps/web/src/app/(dashboard)/audit/page.tsx), [`/reviewer`](apps/web/src/app/(dashboard)/reviewer/page.tsx), [`/overview`](apps/web/src/app/(dashboard)/overview/page.tsx), [`FlagCard`](apps/web/src/components/coaching/flag-card.tsx), and [`NotificationsButton`](apps/web/src/components/shell/dashboard-shell.tsx) to keep all dashboards intact without calling removed endpoints.
+
+## [0.1.24-full-api-frontend-wiring] - 2026-12-08
+### Added
+- Completed backend API endpoints and live frontend wiring across `packages/shared`, `apps/api`, and `apps/web` (`FR-C.3`, `FR-3.1`, `FR-4.2`, `FR-5.1`, `FR-7.1`, `FR-7.5`, `FR-9.1`; `UC-03`, `UC-11`, `UC-14`, `UC-17`, `UC-18`):
+  - **Tenancy, Users, Teams & Preferences** ([`tenancy-identity`](apps/api/src/modules/tenancy-identity/routes.ts)): added `GET /api/v1/admin/users` (Platform Super Admin cross-tenant directory), `POST /api/v1/users`, `PATCH /api/v1/users/:userId` (role/name/active updates with token invalidation and ledger events), `GET /api/v1/teams`, `PATCH /api/v1/me` (persisted language preference), `'users-roles'` menu entitlement for Super Admin, and ledger-derived `lastLoginAt` on `UserDto`.
+  - **AI Governance Settings & Usage** ([`ai-governance`](apps/api/src/modules/ai-governance/routes.ts)): added `GET /api/v1/governance/settings`, `PUT /api/v1/governance/settings` (with `GOVERNANCE_SETTINGS_UPDATED` ledger event), and `GET /api/v1/governance/usage` returning daily spend series from `ai_usage_log` (supports `?tenantId=` for Super Admin).
+  - **Coaching, Oversight, Ledger & Notifications**: added `GET /api/v1/checks` (`?mine=true`), enriched `EscalationCaseDto.detail` (flag reason, submitted fields, override justification, and policy citations) via `CoachingOversightPort`, `GET /api/v1/audit/ledger/entries`, and `GET /api/v1/notifications` + `POST /api/v1/notifications/:notificationId/read` + `POST /api/v1/notifications/read-all`.
+  - **Live Frontend Integration**: removed preview stubs from [`admin/users`](apps/web/src/app/(dashboard)/admin/users/page.tsx) and [`admin/governance`](apps/web/src/app/(dashboard)/admin/governance/page.tsx), wired live case context in [`reviewer`](apps/web/src/app/(dashboard)/reviewer/page.tsx), live entries & JSON exam pack export in [`audit`](apps/web/src/app/(dashboard)/audit/page.tsx), live check history in [`agent`](apps/web/src/app/(dashboard)/agent/page.tsx), team filtering in [`analytics`](apps/web/src/app/(dashboard)/analytics/page.tsx), and live notifications + language persistence in [`dashboard-shell.tsx`](apps/web/src/components/shell/dashboard-shell.tsx) / [`language-switcher.tsx`](apps/web/src/components/shell/language-switcher.tsx).
+  - Added Supertest integration unit suite in [`apps/api/tests/unit/full-api-endpoints.test.ts`](apps/api/tests/unit/full-api-endpoints.test.ts).
+
 ## [0.1.23-role-screens] - 2026-12-07
 ### Added
 - Role screens in `apps/web` (`FR-5.1`, `FR-5.4`, `FR-5.6`, `FR-7.4`, `FR-7.7`, `FR-7.2`, `FR-9.1`; `UC-09`, `UC-11`, `UC-12`, `UC-14`, `UC-17`, `UC-18`). See [`docs/ADMIN_CONSOLE.md`](docs/ADMIN_CONSOLE.md).

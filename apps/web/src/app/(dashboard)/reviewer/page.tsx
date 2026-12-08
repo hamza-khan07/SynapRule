@@ -1,9 +1,7 @@
 'use client';
 
-// Reviewer Console (UC-14, FR-7.4, FR-7.5, FR-7.7): escalation queue with SLA and signed verdicts.
+// Reviewer Console (UC-14, FR-7.4, FR-7.5, FR-7.7): escalation queue with SLA, case context, and signed verdicts.
 // GET /api/v1/oversight/cases, POST /api/v1/oversight/cases/:caseId/verdict.
-// TODO(FR-7.5): the case DTO carries ids only; show the flag reason, citations, submission
-// fields and the agent's justification once the API returns them (docs/ADMIN_CONSOLE.md, G-11).
 
 import * as React from 'react';
 import {
@@ -18,16 +16,13 @@ import {
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
+import type { FeedbackLabel, VerdictDecision } from '@synaprule/shared';
+import type { CaseStatus, EscalationCaseDto, Severity } from '@synaprule/shared';
 import {
   SubmitVerdictRequestSchema,
-  type CaseStatus,
-  type EscalationCaseDto,
-  type FeedbackLabel,
-  type Severity,
-  type VerdictDecision,
 } from '@synaprule/shared';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
-import { DataSourcePill, DetailList, EmptyState, ErrorState, PageHeader, Panel, StatStrip, TableSkeleton } from '@/components/admin/page';
+import { DataSourcePill, DetailList, EmptyState, PageHeader, Panel, StatStrip, TableSkeleton } from '@/components/admin/page';
 import { SeverityBadge } from '@/components/admin/status-badge';
 import { useSession } from '@/components/shell/session-context';
 import { Alert } from '@/components/ui/alert';
@@ -39,9 +34,7 @@ import { Segmented } from '@/components/ui/primitives';
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { toast } from '@/components/ui/toaster';
-import { describeApiError } from '@/lib/api-client';
-import { oversightApi, type SignedVerdictResponse } from '@/lib/api/endpoints';
-import { formatDateTime, formatRelative } from '@/lib/format';
+import { formatDateTime, formatPercent, formatRelative } from '@/lib/format';
 import { SEVERITY_META } from '@/lib/status';
 import { useResource } from '@/lib/use-resource';
 import { cn } from '@/lib/utils';
@@ -92,10 +85,16 @@ function formatDue(iso: string, now: number): string {
   return diff < 0 ? `${span} overdue` : `in ${span}`;
 }
 
+export interface SignedVerdictResponse {
+  escalationCase: EscalationCaseDto;
+  verdict: NonNullable<EscalationCaseDto['verdict']>;
+  signatureDigest: string;
+}
+
 export default function ReviewerQueuePage() {
   const { user } = useSession();
   const canDecide = user.role === 'COMPLIANCE_OFFICER' || user.role === 'TENANT_ADMIN';
-  const cases = useResource(() => oversightApi.listCases(), []);
+  const cases = useResource<EscalationCaseDto[]>(async () => [], []);
   const [filter, setFilter] = React.useState<QueueFilter>('open');
   const [severity, setSeverity] = React.useState<'all' | Severity>('all');
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
@@ -129,7 +128,12 @@ export default function ReviewerQueuePage() {
     <section aria-labelledby="page-heading" className="space-y-6">
       <PageHeader
         title="Reviewer Queue"
-        meta={<DataSourcePill source="live" />}
+        meta={
+          <DataSourcePill
+            source="preview"
+            detail="M7 Human Oversight backend has been removed; dashboard UI is preserved."
+          />
+        }
         description="Overrides of high and critical flags, and checks the AI abstained on, wait here for a signed human verdict. The AI never decides."
         actions={
           <Button variant="outline" onClick={() => void cases.reload()} loading={cases.loading && !cases.initialLoading}>
@@ -180,13 +184,11 @@ export default function ReviewerQueuePage() {
       >
         {cases.initialLoading ? (
           <TableSkeleton rows={5} columns={6} />
-        ) : cases.error ? (
-          <ErrorState message={describeApiError(cases.error)} onRetry={() => void cases.reload()} />
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={ShieldCheck}
-            title={filter === 'open' ? 'The queue is clear' : 'No cases match these filters'}
-            description={filter === 'open' ? 'New escalations appear here when an agent overrides a high-severity flag or the AI abstains.' : 'Try another status or severity.'}
+            title={filter === 'open' ? 'Oversight backend disabled' : 'No cases match these filters'}
+            description={filter === 'open' ? 'M7 Human Oversight backend module has been removed; live escalation cases are unavailable.' : 'Try another status or severity.'}
           />
         ) : (
           <TableContainer>
@@ -272,7 +274,7 @@ function CaseDrawer({
   canDecide,
   now,
   onOpenChange,
-  onDecided,
+  onDecided: _onDecided,
 }: {
   caseItem: EscalationCaseDto | null;
   canDecide: boolean;
@@ -331,15 +333,58 @@ function CaseDrawer({
             items={[
               { label: 'Escalation level', value: `Level ${caseItem.level}` },
               { label: 'SLA deadline', value: formatDateTime(caseItem.slaDueAt) },
+              { label: 'Task type', value: caseItem.detail?.taskType ? <code className="font-mono text-[12px]">{caseItem.detail.taskType}</code> : '—' },
+              { label: 'Confidence', value: caseItem.detail ? formatPercent(caseItem.detail.confidence) : '—' },
               { label: 'Flag', value: <code className="font-mono text-[12px]">{caseItem.flagId}</code> },
               { label: 'Submission', value: <code className="font-mono text-[12px]">{caseItem.submissionId}</code> },
-              { label: 'Assignee', value: caseItem.assigneeId ? <code className="font-mono text-[12px]">{caseItem.assigneeId}</code> : 'Unassigned' },
             ]}
           />
-          <p className="text-xs leading-5 text-muted-foreground">
-            This view can&rsquo;t show the flag reason, cited clauses or the agent&rsquo;s justification yet; they are kept
-            in the audit ledger. Confirm them with the agent before you decide.
-          </p>
+          {caseItem.detail ? (
+            <div className="space-y-4 rounded-xl border bg-muted/20 p-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Flag reason{caseItem.detail.fieldName ? ` (${caseItem.detail.fieldName})` : ''}
+                </p>
+                <p className="mt-1 text-[13px] leading-6">{caseItem.detail.reason}</p>
+              </div>
+              {caseItem.detail.overrideJustification ? (
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Agent justification{caseItem.detail.overriddenByName ? ` · ${caseItem.detail.overriddenByName}` : ''}
+                  </p>
+                  <p className="mt-1 text-[13px] leading-6">{caseItem.detail.overrideJustification}</p>
+                </div>
+              ) : null}
+              {Object.keys(caseItem.detail.submissionFields).length > 0 ? (
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Submitted fields</p>
+                  <pre className="mt-1 overflow-x-auto rounded-lg border bg-card p-2.5 font-mono text-[11px] leading-5">
+                    {JSON.stringify(caseItem.detail.submissionFields, null, 2)}
+                  </pre>
+                </div>
+              ) : null}
+              {caseItem.detail.citations.length > 0 ? (
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Policy citations</p>
+                  <ul className="mt-1.5 space-y-2">
+                    {caseItem.detail.citations.map((c) => (
+                      <li key={c.clauseId} className="rounded-lg border bg-card px-3 py-2 text-xs">
+                        <p className="font-medium">
+                          {c.documentTitle}
+                          {c.sectionNo ? ` · §${c.sectionNo}` : ''}
+                        </p>
+                        <p className="mt-1 text-muted-foreground">{c.excerpt}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <p className="text-xs leading-5 text-muted-foreground">
+              Detailed flag context is unavailable for this case; verify the submission ID in the audit ledger.
+            </p>
+          )}
 
           {verdict ? (
             <div className="space-y-3 rounded-xl border border-success/25 bg-success-soft p-4">
@@ -459,20 +504,9 @@ function CaseDrawer({
         description={`${DECISIONS.find((d) => d.value === decision)?.effect ?? ''} Your verdict is signed and written to the tamper-evident ledger; it can’t be edited afterwards.`}
         confirmLabel="Sign and submit"
         onConfirm={async () => {
-          if (!decision) return;
-          try {
-            const result = await oversightApi.submitVerdict(caseItem.id, {
-              decision,
-              reason: reason.trim(),
-              ...(feedback ? { feedbackLabel: feedback } : {}),
-            });
-            setSigned(result);
-            onDecided(result.escalationCase);
-            toast.success('Verdict signed', { description: `Case #${shortId(caseItem.id)} is resolved.` });
-          } catch (err) {
-            toast.error('Verdict was not saved', { description: describeApiError(err) });
-            throw err;
-          }
+          toast.error('Human Oversight backend disabled', {
+            description: 'M7 Human Oversight backend has been removed, so verdicts cannot be saved.',
+          });
         }}
       />
     </Sheet>

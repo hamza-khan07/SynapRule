@@ -7,6 +7,7 @@ import {
   SeveritySchema,
   VerdictDecisionSchema,
 } from '../enums/index.js';
+import { CitationDtoSchema } from './coaching.js';
 import { IsoDateTimeSchema, UuidSchema } from './common.js';
 
 export const OverrideFlagRequestSchema = z.object({
@@ -43,6 +44,20 @@ export const VerdictDtoSchema = z.object({
 });
 export type VerdictDto = z.infer<typeof VerdictDtoSchema>;
 
+export const EscalationCaseDetailDtoSchema = z.object({
+  fieldName: z.string().nullable(),
+  flagStatus: FlagStatusSchema,
+  reason: z.string().min(1),
+  nonOverridable: z.boolean(),
+  confidence: z.number().min(0).max(1),
+  overrideJustification: z.string().nullable(),
+  overriddenByName: z.string().nullable(),
+  taskType: z.string().min(1),
+  submissionFields: z.record(z.unknown()),
+  citations: z.array(CitationDtoSchema),
+});
+export type EscalationCaseDetailDto = z.infer<typeof EscalationCaseDetailDtoSchema>;
+
 export const EscalationCaseDtoSchema = z.object({
   id: UuidSchema,
   tenantId: UuidSchema,
@@ -54,6 +69,7 @@ export const EscalationCaseDtoSchema = z.object({
   assigneeId: UuidSchema.nullable(),
   slaDueAt: IsoDateTimeSchema,
   verdict: VerdictDtoSchema.nullable(),
+  detail: EscalationCaseDetailDtoSchema.optional(),
   createdAt: IsoDateTimeSchema,
   updatedAt: IsoDateTimeSchema,
 });
@@ -92,3 +108,29 @@ export const VerifyLedgerResponseSchema = z.object({
   verifiedAt: IsoDateTimeSchema,
 });
 export type VerifyLedgerResponse = z.infer<typeof VerifyLedgerResponseSchema>;
+
+export const LedgerEntriesQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  beforeSeq: z.coerce.number().int().min(1).optional(),
+  eventType: LedgerEventTypeSchema.optional(),
+});
+export type LedgerEntriesQuery = z.infer<typeof LedgerEntriesQuerySchema>;
+
+export const LedgerEntriesResponseSchema = z.object({
+  items: z.array(LedgerEntryDtoSchema),
+  totalCount: z.number().int().nonnegative(),
+  latestSeq: z.number().int().nonnegative(),
+});
+export type LedgerEntriesResponse = z.infer<typeof LedgerEntriesResponseSchema>;
+
+export const NotificationDtoSchema = z.object({
+  id: UuidSchema,
+  tenantId: UuidSchema,
+  userId: UuidSchema,
+  severity: SeveritySchema,
+  title: z.string().min(1),
+  body: z.string().min(1),
+  readAt: IsoDateTimeSchema.nullable(),
+  createdAt: IsoDateTimeSchema,
+});
+export type NotificationDto = z.infer<typeof NotificationDtoSchema>;

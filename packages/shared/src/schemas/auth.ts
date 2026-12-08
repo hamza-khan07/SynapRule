@@ -33,20 +33,44 @@ export const CreateUserRequestSchema = z.object({
   password: z.string().min(8).max(128),
   role: RoleNameSchema,
   teamId: UuidSchema.nullable().optional(),
+  tenantId: UuidSchema.optional(),
   language: LanguageSchema.default(Language.EN),
 });
 export type CreateUserRequest = z.infer<typeof CreateUserRequestSchema>;
 
 export const UpdateUserRoleRequestSchema = z.object({
+  fullName: z.string().trim().min(2).max(120).optional(),
   role: RoleNameSchema.optional(),
   teamId: UuidSchema.nullable().optional(),
   isActive: z.boolean().optional(),
+  language: LanguageSchema.optional(),
 });
 export type UpdateUserRoleRequest = z.infer<typeof UpdateUserRoleRequestSchema>;
+
+export const UpdateUserRequestSchema = UpdateUserRoleRequestSchema.refine(
+  (data) => Object.keys(data).length > 0,
+  { message: 'At least one field must be provided for update' },
+);
+export type UpdateUserRequest = z.infer<typeof UpdateUserRequestSchema>;
+
+export const UpdateMyPreferencesRequestSchema = z.object({
+  language: LanguageSchema,
+});
+export type UpdateMyPreferencesRequest = z.infer<typeof UpdateMyPreferencesRequestSchema>;
+
+export const TeamDtoSchema = z.object({
+  id: UuidSchema,
+  tenantId: UuidSchema,
+  name: z.string().min(1),
+  createdAt: IsoDateTimeSchema,
+  updatedAt: IsoDateTimeSchema,
+});
+export type TeamDto = z.infer<typeof TeamDtoSchema>;
 
 export const UserDtoSchema = z.object({
   id: UuidSchema,
   tenantId: UuidSchema,
+  tenantName: z.string().min(1).optional(),
   email: z.string().email(),
   fullName: z.string().min(1),
   role: RoleNameSchema,
@@ -54,6 +78,7 @@ export const UserDtoSchema = z.object({
   language: LanguageSchema,
   isActive: z.boolean(),
   lockedUntil: IsoDateTimeSchema.nullable(),
+  lastLoginAt: IsoDateTimeSchema.nullable().optional(),
   createdAt: IsoDateTimeSchema,
   updatedAt: IsoDateTimeSchema,
 });

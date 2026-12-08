@@ -1,6 +1,10 @@
 import type { PrismaClient } from '@prisma/client';
+import type { Router } from 'express';
 import type { DomainEventBusPort } from '@synaprule/shared';
 import type { TenantDbOptions } from '../../shared/db/prisma.js';
+import type { AuthMiddleware } from '../tenancy-identity/index.js';
+import { AiGovernanceController } from './controller.js';
+import { createAiGovernanceRouter } from './routes.js';
 import { CloudLLMAdapter, type CloudLLMAdapterOptions } from './adapters/cloud-llm.adapter.js';
 import type {
   LLMProvider,
@@ -149,6 +153,7 @@ export interface CreateAIGovernanceModuleOptions {
   ollamaProvider?: LLMProvider;
   smallSelfConfidenceThreshold?: number;
   eventBus?: DomainEventBusPort;
+  auth?: Pick<AuthMiddleware, 'authenticate' | 'requireRole' | 'requireTenant'>;
   fetchImpl?: typeof fetch;
   dbOptions?: TenantDbOptions;
   now?: () => Date;
@@ -161,6 +166,7 @@ export interface AIGovernanceModule {
   modelRouter: ModelRouter;
   deterministicValidator: DeterministicValidator;
   confidenceScorer: ConfidenceScorer;
+  governanceRouter?: Router;
 }
 
 /**
@@ -224,6 +230,13 @@ export function createAIGovernanceModule(
     eventBus: options.eventBus,
   });
 
+  const governanceRouter = options.auth
+    ? createAiGovernanceRouter(
+        new AiGovernanceController(costGovernor, options.eventBus),
+        options.auth,
+      )
+    : undefined;
+
   return {
     facade,
     piiShield,
@@ -231,5 +244,6 @@ export function createAIGovernanceModule(
     modelRouter,
     deterministicValidator,
     confidenceScorer,
+    ...(governanceRouter ? { governanceRouter } : {}),
   };
 }

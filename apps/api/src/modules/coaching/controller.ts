@@ -35,6 +35,24 @@ export class CoachingController {
     }
   };
 
+  public listChecks = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const user = requireAuthUser(req);
+      const mine = req.query.mine === 'true';
+      const raw = req.query.limit;
+      const parsedLimit =
+        typeof raw === 'number' ? raw : typeof raw === 'string' ? Number.parseInt(raw, 10) : 20;
+      const limit = Number.isFinite(parsedLimit) ? Math.min(100, Math.max(1, parsedLimit)) : 20;
+      const items = await this.service.listChecks(user.tenantId, {
+        userId: mine ? user.id : undefined,
+        limit,
+      });
+      res.status(200).json({ items });
+    } catch (err) {
+      next(err);
+    }
+  };
+
   public getCheck = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const user = requireAuthUser(req);

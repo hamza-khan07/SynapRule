@@ -72,6 +72,7 @@ export default function PoliciesPage() {
   } | null>(null);
   const [packDialogOpen, setPackDialogOpen] = React.useState(false);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const uploadInputRef = React.useRef<HTMLInputElement>(null);
   const retryInputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
@@ -160,7 +161,10 @@ export default function PoliciesPage() {
                 New policy pack
               </Button>
               <Button
-                onClick={() => document.getElementById('policy-upload')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                onClick={() => {
+                  document.getElementById('policy-upload')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  uploadInputRef.current?.click();
+                }}
                 disabled={packList.length === 0}
               >
                 <Upload className="h-4 w-4" aria-hidden="true" />
@@ -185,6 +189,7 @@ export default function PoliciesPage() {
         <div id="policy-upload" className="grid scroll-mt-24 gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
           <Panel title="Upload documents" description="Each file is checked for a valid PDF or DOCX format, stored in object storage, then queued for parsing and indexing." bodyClassName="px-5 pb-5">
             <Dropzone
+              inputRef={uploadInputRef}
               disabled={packList.length === 0}
               disabledReason={packs.data && packList.length === 0 ? 'Create a policy pack first. Documents always belong to a pack.' : undefined}
               onFiles={(files) => {

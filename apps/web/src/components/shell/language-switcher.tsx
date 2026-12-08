@@ -1,6 +1,7 @@
 'use client';
 
 import { Check, Languages } from 'lucide-react';
+import { Language } from '@synaprule/shared';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,6 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { usersApi } from '@/lib/api/endpoints';
 import { LANGUAGE_OPTIONS, useLanguage } from '@/lib/i18n';
 
 /** EN / UR / Roman-Urdu switcher for coaching screens and AI responses (FR-C.4, FR-5.4). */
@@ -37,7 +39,10 @@ export function LanguageSwitcher() {
         {LANGUAGE_OPTIONS.map((option) => (
           <DropdownMenuItem
             key={option.value}
-            onSelect={() => setLanguage(option.value)}
+            onSelect={() => {
+              setLanguage(option.value);
+              void usersApi.updateLanguage(option.value as Language).catch(() => undefined);
+            }}
             aria-checked={option.value === language}
             role="menuitemradio"
           >
