@@ -60,6 +60,30 @@ export interface CoachingServiceDeps {
   eventBus: DomainEventBusPort;
 }
 
+function getDeterministicPassMessage(language: Language): string {
+  switch (language) {
+    case Language.UR:
+      return 'تمام لاگو قواعد و ضوابط کی تعمیل کی جانچ کامیاب رہی۔';
+    case Language.ROMAN_URDU:
+      return 'Tamam laagu deterministic compliance checks pass ho gaye hain.';
+    case Language.EN:
+    default:
+      return 'All applicable deterministic compliance checks passed.';
+  }
+}
+
+function getAbstentionReviewReason(language: Language): string {
+  switch (language) {
+    case Language.UR:
+      return 'کم اعتماد کی وجہ سے اے آئی نے حتمی رائے روک دی ہے؛ اس کام کے لیے انسانی تعمیلی جائزہ درکار ہے۔';
+    case Language.ROMAN_URDU:
+      return 'Kam aitmaad ki wajah se AI ne faisla rok diya hai aur is ke liye insani compliance review zaroori hai.';
+    case Language.EN:
+    default:
+      return 'Low-confidence coaching check abstained below tenant threshold and requires human compliance review.';
+  }
+}
+
 const NARRATIVE_FIELD_KEYS = new Set([
   'notes',
   'note',
@@ -344,7 +368,7 @@ export class CoachingService {
       const suggestions =
         flags.length > 0
           ? flags.map((f) => f.reason)
-          : ['All applicable deterministic compliance checks passed.'];
+          : [getDeterministicPassMessage(language)];
 
       saved = await this.deps.repository.saveCheckResult({
         tenantId,
@@ -513,8 +537,7 @@ export class CoachingService {
           fieldName: null,
           severity: Severity.HIGH,
           status: FlagStatus.ESCALATED,
-          reason:
-            'Low-confidence coaching check abstained below tenant threshold and requires human compliance review.',
+          reason: getAbstentionReviewReason(language),
           nonOverridable: false,
           confidence: completion.confidence.score,
           citations: hydrateCitations(

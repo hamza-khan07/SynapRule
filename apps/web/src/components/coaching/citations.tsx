@@ -73,7 +73,7 @@ export function ConfidenceMeter({ value, threshold }: { value: number; threshold
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={pct}
-        className="relative h-1.5 w-14 overflow-hidden rounded-full bg-[hsl(220_16%_90%)]"
+        className="relative h-1.5 w-14 overflow-hidden rounded-full bg-track"
         dir="ltr"
       >
         <span className={cn('absolute inset-y-0 left-0 rounded-full', low ? 'bg-warning' : 'bg-primary')} style={{ width: `${pct}%` }} />

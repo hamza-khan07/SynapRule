@@ -75,7 +75,7 @@ export function Dropzone({
           ? 'border-border bg-muted/40'
           : dragging
             ? 'border-primary bg-info-soft'
-            : 'border-[hsl(220_14%_80%)] bg-[hsl(220_20%_98.5%)] hover:border-[hsl(230_40%_70%)]',
+            : 'border-input bg-subtle hover:border-primary/50 hover:bg-primary/[0.03]',
       )}
     >
       <div

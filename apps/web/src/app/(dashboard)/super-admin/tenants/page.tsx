@@ -46,12 +46,14 @@ import { describeApiError } from '@/lib/api-client';
 import { tenantsApi } from '@/lib/api/endpoints';
 import { consumeQueryFlag } from '@/lib/form';
 import { formatDate, formatUsd, humanizeEnum } from '@/lib/format';
+import { useLanguage } from '@/lib/i18n';
 import { tenantDisplayStatus } from '@/lib/status';
 import { useResource } from '@/lib/use-resource';
 
 type StatusFilter = 'all' | 'ACTIVE' | 'SUSPENDED';
 
 export default function TenantManagementPage() {
+  const { t } = useLanguage();
   const tenants = useResource(() => tenantsApi.list(), []);
   const [query, setQuery] = React.useState('');
   const [status, setStatus] = React.useState<StatusFilter>('all');
@@ -120,13 +122,13 @@ export default function TenantManagementPage() {
   return (
     <section aria-labelledby="page-heading" className="space-y-6">
       <PageHeader
-        title="Tenant Management"
+        title={t('tenants.title')}
         meta={<DataSourcePill source="live" />}
-        description="Provision isolated organization workspaces, control their lifecycle, and review the AI governance defaults each tenant runs with."
+        description={t('tenants.desc')}
         actions={
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4" aria-hidden="true" />
-            Add new tenant
+            {t('tenants.add')}
           </Button>
         }
       />

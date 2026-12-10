@@ -26,15 +26,15 @@ export function JsonView({ value, className }: { value: unknown; className?: str
       if (m.index > last) parts.push(text.slice(last, m.index));
       if (m[1]) {
         parts.push(
-          <span key={k++} className={m[2] ? 'text-[hsl(230_55%_45%)]' : 'text-[hsl(152_50%_30%)]'}>
+          <span key={k++} className={m[2] ? 'text-[hsl(var(--code-key))]' : 'text-[hsl(var(--code-string))]'}>
             {m[1]}
           </span>,
         );
         if (m[2]) parts.push(m[2]);
       } else if (m[3]) {
-        parts.push(<span key={k++} className="text-[hsl(280_45%_45%)]">{m[3]}</span>);
+        parts.push(<span key={k++} className="text-[hsl(var(--code-op))]">{m[3]}</span>);
       } else if (m[4]) {
-        parts.push(<span key={k++} className="text-[hsl(20_80%_42%)]">{m[4]}</span>);
+        parts.push(<span key={k++} className="text-[hsl(var(--code-number))]">{m[4]}</span>);
       }
       last = re.lastIndex;
     }
@@ -203,7 +203,7 @@ export function LogicPanel({ logic, builderBlocked, onApplyJson, advanced }: Log
           </div>
         ) : (
           <div className="flex flex-1 flex-col">
-            <div className="min-h-[240px] flex-1 bg-[hsl(220_25%_98.5%)] px-4 py-3.5">
+            <div className="min-h-[240px] flex-1 bg-subtle px-4 py-3.5">
               {logic ? (
                 <JsonView value={logic} />
               ) : (

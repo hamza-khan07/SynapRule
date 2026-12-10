@@ -117,7 +117,7 @@ export default function AskPolicyPage() {
             messages.map((message) =>
               message.role === 'user' ? (
                 <div key={message.id} className="flex animate-fade-in justify-end gap-3">
-                  <div className="max-w-[80%] rounded-2xl rounded-ee-md bg-primary px-4 py-2.5 text-[14px] leading-6 text-primary-foreground" {...contentLangProps(message.language)}>
+                  <div className="max-w-[80%] rounded-2xl rounded-ee-md bg-brand-gradient px-4 py-2.5 text-[14px] leading-6 text-white shadow-glow" {...contentLangProps(message.language)}>
                     {message.text}
                   </div>
                   <span className="hidden sm:block">

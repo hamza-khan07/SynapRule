@@ -31,7 +31,7 @@ const SEVERITY_ICON: Record<Severity, React.ComponentType<{ className?: string }
 };
 
 const SEVERITY_RAIL: Record<Severity, string> = {
-  INFO: 'border-l-[hsl(220_12%_70%)]',
+  INFO: 'border-l-muted-foreground/50',
   LOW: 'border-l-info',
   MEDIUM: 'border-l-warning',
   HIGH: 'border-l-danger',

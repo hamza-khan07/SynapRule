@@ -24,7 +24,7 @@ export function Tooltip({ content, children, side = 'top', enabled = true }: Too
           side={side}
           sideOffset={6}
           className={cn(
-            'z-50 max-w-[260px] rounded-md bg-foreground px-2.5 py-1.5 text-xs leading-4 text-white shadow-raised data-[state=delayed-open]:animate-fade-in',
+            'z-50 max-w-[260px] rounded-md border border-white/5 bg-tooltip px-2.5 py-1.5 text-xs leading-4 text-tooltip-foreground shadow-raised data-[state=delayed-open]:animate-fade-in',
           )}
         >
           {content}

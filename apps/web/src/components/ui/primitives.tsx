@@ -12,7 +12,7 @@ export function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivEl
     <div
       aria-hidden="true"
       className={cn(
-        'animate-shimmer rounded-md bg-[linear-gradient(90deg,hsl(220_16%_93%)_0%,hsl(220_16%_96.5%)_40%,hsl(220_16%_93%)_80%)] bg-[length:800px_100%]',
+        'animate-shimmer rounded-md bg-[linear-gradient(90deg,hsl(var(--muted))_0%,hsl(var(--track))_40%,hsl(var(--muted))_80%)] bg-[length:800px_100%]',
         className,
       )}
       {...props}
@@ -41,7 +41,7 @@ export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
       onClick={() => onCheckedChange(!checked)}
       className={cn(
         'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-transparent transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50',
-        checked ? 'bg-primary' : 'bg-[hsl(220_14%_82%)]',
+        checked ? 'bg-primary-solid shadow-[inset_0_0_0_1px_hsl(var(--primary-solid))]' : 'bg-track shadow-[inset_0_0_0_1px_hsl(var(--input))]',
         className,
       )}
       {...props}
@@ -49,7 +49,7 @@ export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
       <span
         aria-hidden="true"
         className={cn(
-          'inline-block h-4 w-4 rounded-full bg-white shadow-[0_1px_2px_rgb(15_27_45/0.25)] transition-transform duration-200',
+          'inline-block h-4 w-4 rounded-full bg-white shadow-[0_1px_3px_rgb(0_0_0/0.3)] transition-transform duration-200 rtl:-scale-x-100',
           checked ? 'translate-x-[17px]' : 'translate-x-[1px]',
         )}
       />
@@ -65,7 +65,7 @@ Switch.displayName = 'Switch';
 export type ProgressTone = 'primary' | 'success' | 'warning' | 'danger' | 'neutral';
 
 const PROGRESS_TONES: Record<ProgressTone, string> = {
-  primary: 'bg-primary',
+  primary: 'bg-brand-gradient',
   success: 'bg-success',
   warning: 'bg-warning',
   danger: 'bg-danger',
@@ -91,7 +91,7 @@ export function Progress({ value, tone = 'primary', size = 'sm', label, classNam
       aria-valuemax={100}
       aria-valuenow={indeterminate ? undefined : Math.round(clamped)}
       className={cn(
-        'relative w-full overflow-hidden rounded-full bg-[hsl(220_16%_92%)]',
+        'relative w-full overflow-hidden rounded-full bg-track',
         size === 'xs' ? 'h-1' : size === 'sm' ? 'h-1.5' : 'h-2.5',
         className,
       )}
@@ -172,7 +172,7 @@ export function Tabs<T extends string>({ items, value, onValueChange, label, idB
             className={cn(
               '-mb-px inline-flex items-center gap-2 border-b-2 pb-2.5 pt-1 text-[13px] font-medium transition-colors',
               selected
-                ? 'border-primary text-foreground'
+                ? 'border-primary-solid text-foreground'
                 : 'border-transparent text-muted-foreground hover:text-foreground',
             )}
           >
@@ -245,7 +245,7 @@ export function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className={cn('inline-flex rounded-lg border bg-muted/60 p-0.5', className)}
+      className={cn('inline-flex rounded-lg border bg-muted p-0.5', className)}
     >
       {options.map((option) => {
         const selected = option.value === value;
@@ -260,7 +260,7 @@ export function Segmented<T extends string>({
               'inline-flex items-center gap-1.5 rounded-md px-2.5 font-medium transition-[background-color,color,box-shadow]',
               size === 'sm' ? 'h-6 text-xs' : 'h-7 text-[13px]',
               selected
-                ? 'bg-card text-foreground shadow-[0_1px_2px_rgb(15_27_45/0.1)]'
+                ? 'bg-card text-foreground shadow-[0_1px_2px_rgb(16_19_43/0.1),0_0_0_1px_hsl(var(--border))]'
                 : 'text-muted-foreground hover:text-foreground',
             )}
           >

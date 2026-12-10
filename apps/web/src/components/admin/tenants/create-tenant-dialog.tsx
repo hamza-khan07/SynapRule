@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Copy, KeyRound, RefreshCw } from 'lucide-react';
 import {
   CreateTenantRequestSchema,
+  PASSWORD_REQUIREMENTS_HINT,
   SectorType,
   type CreateTenantRequest,
   type SectorType as SectorTypeT,
@@ -112,8 +113,6 @@ export function CreateTenantDialog({
       slug: 'Use 2–64 lowercase letters, numbers and single hyphens.',
       domain: 'Enter a domain such as bank.example.com.',
       adminName: 'Enter the administrator’s full name.',
-      adminEmail: 'Enter a valid email address.',
-      adminPassword: 'Use 8–128 characters.',
       budgetDaily: 'Enter a daily budget of $0 or more.',
       budgetMonthly: 'Enter a monthly budget of $0 or more.',
       confidenceThreshold: 'Enter a threshold between 0 and 100%.',
@@ -206,7 +205,7 @@ export function CreateTenantDialog({
                 id={fid('adminPassword')}
                 label="Temporary password"
                 error={errors.adminPassword}
-                hint="Share it through a secure channel. It is stored only as a bcrypt hash."
+                hint={`${PASSWORD_REQUIREMENTS_HINT} Share it through a secure channel.`}
                 required
                 className="sm:col-span-2"
               >

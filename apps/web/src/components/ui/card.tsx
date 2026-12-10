@@ -50,7 +50,7 @@ export const CardFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn('flex items-center gap-2 border-t bg-muted/40 px-5 py-3', className)}
+      className={cn('flex items-center gap-2 border-t bg-subtle px-5 py-3', className)}
       {...props}
     />
   ),

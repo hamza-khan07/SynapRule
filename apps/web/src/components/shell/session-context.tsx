@@ -27,6 +27,10 @@ export function useSession(): SessionValue {
   return value;
 }
 
+export function useOptionalSession(): SessionValue | null {
+  return React.useContext(SessionContext);
+}
+
 export function deriveSessionFlags(user: AuthUserDto) {
   return {
     isSuperAdmin: user.role === RoleName.PLATFORM_SUPER_ADMIN,

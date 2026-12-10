@@ -13,7 +13,7 @@ export const Table = React.forwardRef<HTMLTableElement, React.TableHTMLAttribute
 Table.displayName = 'Table';
 
 export function TableHeader({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={cn('bg-muted/50 [&_tr]:border-b', className)} {...props} />;
+  return <thead className={cn('bg-subtle [&_tr]:border-b', className)} {...props} />;
 }
 
 export function TableBody({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
@@ -29,7 +29,7 @@ export function TableRow({
     <tr
       className={cn(
         'border-b transition-colors',
-        interactive && 'cursor-pointer hover:bg-[hsl(220_20%_97.5%)] focus-within:bg-[hsl(220_20%_97.5%)]',
+        interactive && 'cursor-pointer hover:bg-accent/50 focus-within:bg-accent/50',
         className,
       )}
       {...props}
@@ -42,7 +42,7 @@ export function TableHead({ className, ...props }: React.ThHTMLAttributes<HTMLTa
     <th
       scope="col"
       className={cn(
-        'h-9 whitespace-nowrap px-4 text-left align-middle text-xs font-medium text-muted-foreground first:pl-5 last:pr-5',
+        'h-10 whitespace-nowrap px-4 text-start align-middle text-xs font-medium text-muted-foreground first:ps-5 last:pe-5',
         className,
       )}
       {...props}
@@ -51,5 +51,5 @@ export function TableHead({ className, ...props }: React.ThHTMLAttributes<HTMLTa
 }
 
 export function TableCell({ className, ...props }: React.TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn('px-4 py-3 align-middle first:pl-5 last:pr-5', className)} {...props} />;
+  return <td className={cn('px-4 py-3 align-middle first:ps-5 last:pe-5', className)} {...props} />;
 }

@@ -1,9 +1,15 @@
 import { z } from 'zod';
 import { Language, LanguageSchema, RoleNameSchema } from '../enums/index.js';
-import { IsoDateTimeSchema, TenantSlugSchema, UuidSchema } from './common.js';
+import {
+  IsoDateTimeSchema,
+  StrongPasswordSchema,
+  TenantSlugSchema,
+  UuidSchema,
+  ValidEmailSchema,
+} from './common.js';
 
 export const LoginRequestSchema = z.object({
-  email: z.string().trim().email().max(255),
+  email: ValidEmailSchema,
   password: z.string().min(1).max(128),
 });
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
@@ -28,9 +34,9 @@ export const LoginResponseSchema = z.object({
 export type LoginResponse = z.infer<typeof LoginResponseSchema>;
 
 export const CreateUserRequestSchema = z.object({
-  email: z.string().trim().email().max(255),
+  email: ValidEmailSchema,
   fullName: z.string().trim().min(2).max(120),
-  password: z.string().min(8).max(128),
+  password: StrongPasswordSchema,
   role: RoleNameSchema,
   teamId: UuidSchema.nullable().optional(),
   tenantId: UuidSchema.optional(),
@@ -56,7 +62,7 @@ export type UpdateUserRequest = z.infer<typeof UpdateUserRequestSchema>;
 export const UpdateMyPreferencesRequestSchema = z
   .object({
     fullName: z.string().trim().min(2).max(120).optional(),
-    email: z.string().trim().email().max(255).optional(),
+    email: ValidEmailSchema.optional(),
     language: LanguageSchema.optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {

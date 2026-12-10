@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { SectorType, SectorTypeSchema, TenantStatusSchema } from '../enums/index.js';
-import { IsoDateTimeSchema, TenantSlugSchema, UuidSchema } from './common.js';
+import {
+  IsoDateTimeSchema,
+  StrongPasswordSchema,
+  TenantSlugSchema,
+  UuidSchema,
+  ValidEmailSchema,
+} from './common.js';
 
 export const CreateTenantRequestSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -16,9 +22,9 @@ export const CreateTenantRequestSchema = z.object({
   budgetMonthly: z.number().nonnegative().default(100),
   confidenceThreshold: z.number().min(0).max(1).default(0.7),
   dataSovereign: z.boolean().default(false),
-  adminEmail: z.string().trim().email().max(255),
+  adminEmail: ValidEmailSchema,
   adminName: z.string().trim().min(2).max(120),
-  adminPassword: z.string().min(8).max(128),
+  adminPassword: StrongPasswordSchema,
 });
 export type CreateTenantRequest = z.infer<typeof CreateTenantRequestSchema>;
 

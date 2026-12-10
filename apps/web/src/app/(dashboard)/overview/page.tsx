@@ -3,7 +3,6 @@
 import * as React from 'react';
 import Link from 'next/link';
 import {
-  Activity,
   Building2,
   CheckCircle2,
   ChevronRight,
@@ -11,6 +10,8 @@ import {
   Gauge,
   ListChecks,
   OctagonAlert,
+  FileStack,
+  PencilLine,
   PauseCircle,
   Plus,
   RefreshCw,
@@ -19,43 +20,110 @@ import {
   UserPlus,
   Workflow,
 } from 'lucide-react';
-import { EmptyState, ErrorState, PageHeader, Panel, StatStrip } from '@/components/admin/page';
+import { AreaChart, BarList, SegmentBar, type AreaDatum } from '@/components/admin/charts';
+import { EmptyState, ErrorState, Panel, StatStrip } from '@/components/admin/page';
+import { SynapseField } from '@/components/shell/logo';
 import { StatusBadge } from '@/components/admin/status-badge';
 import { TenantMonogram } from '@/components/admin/tenants/monogram';
 import { useSession } from '@/components/shell/session-context';
+import type { Severity, TenantDto } from '@synaprule/shared';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/primitives';
 import { describeApiError } from '@/lib/api-client';
 import { analyticsApi, policiesApi, rulesApi, tenantsApi } from '@/lib/api/endpoints';
 import { formatDate, formatNumber, formatRelative, humanizeEnum } from '@/lib/format';
-import { tenantDisplayStatus } from '@/lib/status';
+import { useLanguage } from '@/lib/i18n';
+import { SEVERITY_META, tenantDisplayStatus } from '@/lib/status';
 import { useResource } from '@/lib/use-resource';
 import { cn } from '@/lib/utils';
 
-function greeting(): string {
+function greetingKey(): 'overview.greeting.morning' | 'overview.greeting.afternoon' | 'overview.greeting.evening' {
   const h = new Date().getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 18) return 'Good afternoon';
-  return 'Good evening';
+  if (h < 12) return 'overview.greeting.morning';
+  if (h < 18) return 'overview.greeting.afternoon';
+  return 'overview.greeting.evening';
 }
 
 export default function OverviewPage() {
   const { user, isSuperAdmin } = useSession();
+  const { t, htmlLang } = useLanguage();
   const firstName = user.fullName.split(' ')[0] ?? user.fullName;
+  const today = new Date().toLocaleDateString(htmlLang, { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
     <section aria-labelledby="page-heading" className="space-y-6">
-      <PageHeader
-        title={`${greeting()}, ${firstName}`}
-        description={
-          isSuperAdmin
-            ? 'Tenants, their status and the health of the platform.'
-            : 'Compliance adherence, what is being flagged, and the state of your rules and policies.'
+      <Hero
+        eyebrow={today}
+        title={t(greetingKey(), { name: firstName })}
+        description={isSuperAdmin ? t('overview.platformDesc') : t('overview.tenantDesc')}
+        actions={
+          isSuperAdmin ? (
+            <>
+              <Link href="/super-admin/tenants?create=1" className={buttonVariants()}>
+                <Plus className="h-4 w-4" aria-hidden="true" /> {t('shell.action.addTenant')}
+              </Link>
+              <Link href="/admin/governance" className={buttonVariants({ variant: 'outline' })}>
+                <Gauge className="h-4 w-4" aria-hidden="true" /> {t('nav.ai-governance')}
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link href="/admin/policies?upload=1" className={buttonVariants()}>
+                <FileUp className="h-4 w-4" aria-hidden="true" /> {t('shell.action.uploadPolicy')}
+              </Link>
+              <Link href="/admin/rules/new" className={buttonVariants({ variant: 'outline' })}>
+                <Workflow className="h-4 w-4" aria-hidden="true" /> {t('shell.action.createRule')}
+              </Link>
+            </>
+          )
         }
       />
       {isSuperAdmin ? <PlatformOverview /> : <TenantOverview />}
     </section>
   );
+}
+
+/** The dashboard's one bold moment: brand mesh surface with the synapse field drifting behind. */
+function Hero({
+  eyebrow,
+  title,
+  description,
+  actions,
+}: {
+  eyebrow: string;
+  title: string;
+  description: string;
+  actions: React.ReactNode;
+}) {
+  return (
+    <div className="hero-surface relative overflow-hidden rounded-2xl border shadow-panel">
+      <SynapseField className="pointer-events-none absolute inset-y-0 end-0 hidden h-full w-[62%] opacity-80 md:block rtl:-scale-x-100 [mask-image:linear-gradient(to_right,transparent,black_35%)] rtl:[mask-image:linear-gradient(to_left,transparent,black_35%)]" />
+      <div className="relative max-w-xl px-6 py-7 sm:px-8 sm:py-9">
+        <p className="text-[13px] font-medium text-muted-foreground">{eyebrow}</p>
+        <h1 id="page-heading" className="mt-1.5 text-[28px] font-semibold leading-9 tracking-[-0.03em] sm:text-[32px] sm:leading-10">
+          {title}
+        </h1>
+        <p className="mt-2 text-[15px] leading-6 text-muted-foreground">{description}</p>
+        <div className="mt-6 flex flex-wrap gap-2">{actions}</div>
+      </div>
+    </div>
+  );
+}
+
+const MONTH_FMT = (lang: string) => new Intl.DateTimeFormat(lang, { month: 'short' });
+const MONTH_LONG_FMT = (lang: string) => new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric' });
+
+/** Cumulative tenant count at the end of each of the last `months` months. */
+function tenantGrowth(items: TenantDto[], lang: string, months = 6): AreaDatum[] {
+  const now = new Date();
+  const short = MONTH_FMT(lang);
+  const long = MONTH_LONG_FMT(lang);
+  return Array.from({ length: months }, (_, i) => {
+    const monthStart = new Date(now.getFullYear(), now.getMonth() - (months - 1 - i), 1);
+    const monthEnd = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1);
+    const value = items.filter((t) => new Date(t.createdAt) < monthEnd).length;
+    return { label: long.format(monthStart), tick: short.format(monthStart), value };
+  });
 }
 
 /* ----------------------------------------------------------------------------
@@ -64,11 +132,18 @@ export default function OverviewPage() {
 
 function PlatformOverview() {
   const { user } = useSession();
+  const { t, htmlLang } = useLanguage();
   const tenants = useResource(() => tenantsApi.list(), []);
   const items = React.useMemo(() => (tenants.data ?? []).filter((t) => t.id !== user.tenantId), [tenants.data, user.tenantId]);
   const active = items.filter((t) => t.status === 'ACTIVE').length;
+  const suspended = items.length - active;
   const recent = [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
-  const sectors = new Set(items.map((t) => t.sector)).size;
+  const sectorCounts = React.useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of items) counts.set(item.sector, (counts.get(item.sector) ?? 0) + 1);
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  }, [items]);
+  const growth = React.useMemo(() => tenantGrowth(items, htmlLang), [items, htmlLang]);
 
   return (
     <>
@@ -78,20 +153,54 @@ function PlatformOverview() {
         <StatStrip
           loading={tenants.initialLoading}
           items={[
-            { label: 'Customer tenants', icon: Building2, value: formatNumber(items.length), hint: 'Excludes the platform workspace' },
-            { label: 'Active', icon: CheckCircle2, value: formatNumber(active), tone: 'success' },
-            { label: 'Suspended', icon: PauseCircle, value: formatNumber(items.length - active), tone: items.length - active > 0 ? 'danger' : 'muted' },
-            { label: 'Sectors served', icon: Scale, value: formatNumber(sectors) },
+            { label: t('overview.customerTenants'), icon: Building2, value: formatNumber(items.length) },
+            { label: t('overview.active'), icon: CheckCircle2, value: formatNumber(active), tone: 'success' },
+            { label: t('overview.suspended'), icon: PauseCircle, value: formatNumber(suspended), tone: suspended > 0 ? 'danger' : 'muted' },
+            { label: t('overview.sectorsServed'), icon: Scale, value: formatNumber(sectorCounts.length) },
           ]}
         />
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <Panel title={t('overview.tenantGrowth')} description={t('overview.tenantGrowthDesc')} bodyClassName="px-5 pb-5">
+          {tenants.initialLoading ? <Skeleton className="h-[200px] w-full" /> : <AreaChart data={growth} title={t('overview.tenantGrowth')} format={formatNumber} />}
+        </Panel>
+        <Panel title={t('overview.statusMix')} bodyClassName="space-y-6 px-5 pb-5">
+          {tenants.initialLoading ? (
+            <Skeleton className="h-[200px] w-full" />
+          ) : (
+            <>
+              <SegmentBar
+                label={t('overview.statusMix')}
+                format={formatNumber}
+                segments={[
+                  { key: 'active', label: t('overview.active'), value: active, tone: 'success' },
+                  { key: 'suspended', label: t('overview.suspended'), value: suspended, tone: 'danger' },
+                ]}
+              />
+              <div className="border-t pt-5">
+                <p className="mb-3 text-[13px] font-medium">{t('overview.bySector')}</p>
+                {sectorCounts.length === 0 ? (
+                  <p className="text-[13px] text-muted-foreground">—</p>
+                ) : (
+                  <BarList
+                    label={t('overview.bySector')}
+                    format={formatNumber}
+                    items={sectorCounts.map(([sector, count]) => ({ key: sector, label: humanizeEnum(sector), value: count }))}
+                  />
+                )}
+              </div>
+            </>
+          )}
+        </Panel>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_360px]">
         <Panel
-          title="Recently added tenants"
+          title={t('overview.recentTenants')}
           actions={
             <Link href="/super-admin/tenants" className="inline-flex items-center gap-0.5 text-[13px] font-medium text-primary hover:underline">
-              All tenants <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('overview.allTenants')} <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
             </Link>
           }
         >
@@ -104,7 +213,7 @@ function PlatformOverview() {
               description="Create the first customer organization to start onboarding its administrators."
               action={
                 <Link href="/super-admin/tenants?create=1" className={buttonVariants()}>
-                  <Plus className="h-4 w-4" aria-hidden="true" /> New tenant
+                  <Plus className="h-4 w-4" aria-hidden="true" /> {t('overview.newTenant')}
                 </Link>
               }
             />
@@ -114,7 +223,7 @@ function PlatformOverview() {
                 <li key={t.id}>
                   <Link
                     href={`/admin/governance?tenant=${t.id}`}
-                    className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none"
+                    className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none"
                   >
                     <TenantMonogram name={t.name} />
                     <div className="min-w-0 flex-1">
@@ -123,7 +232,7 @@ function PlatformOverview() {
                         {humanizeEnum(t.sector)}, {t.domain}
                       </p>
                     </div>
-                    <span className="hidden text-xs text-muted-foreground sm:block">Added {formatDate(t.createdAt)}</span>
+                    <span className="hidden whitespace-nowrap text-xs text-muted-foreground xl:block">Added {formatDate(t.createdAt)}</span>
                     <StatusBadge status={tenantDisplayStatus(t.status)} />
                   </Link>
                 </li>
@@ -136,9 +245,9 @@ function PlatformOverview() {
           <HealthPanel />
           <QuickActions
             actions={[
-              { href: '/super-admin/tenants?create=1', label: 'Create a tenant', icon: Building2 },
-              { href: '/admin/users', label: 'Review administrators', icon: UserPlus },
-              { href: '/admin/governance', label: 'Adjust AI governance', icon: Gauge },
+              { href: '/super-admin/tenants?create=1', label: t('shell.action.addTenant'), icon: Building2 },
+              { href: '/admin/users', label: t('nav.users-roles'), icon: UserPlus },
+              { href: '/admin/governance', label: t('nav.ai-governance'), icon: Gauge },
             ]}
           />
         </div>
@@ -152,79 +261,112 @@ function PlatformOverview() {
  * ------------------------------------------------------------------------- */
 
 function TenantOverview() {
+  const { t } = useLanguage();
   const rules = useResource(() => rulesApi.list(), []);
   const packs = useResource(() => policiesApi.listPacks(), []);
 
-  const activeRules = (rules.data ?? []).filter((r) => r.activeVersion).length;
-  const draftRules = (rules.data ?? []).length - activeRules;
-  const blockingRules = (rules.data ?? []).filter((r) => r.activeVersion?.nonOverridable).length;
+  const ruleItems = rules.data ?? [];
+  const activeRules = ruleItems.filter((r) => r.activeVersion).length;
+  const draftRules = ruleItems.length - activeRules;
+  const blockingRules = ruleItems.filter((r) => r.activeVersion?.nonOverridable).length;
+  const loading = rules.initialLoading || packs.initialLoading;
+  const error = rules.error ?? packs.error;
+
+  const bySeverity = React.useMemo(() => {
+    const counts = new Map<Severity, number>();
+    for (const rule of ruleItems) {
+      if (!rule.activeVersion) continue;
+      const sev = rule.activeVersion.severity;
+      counts.set(sev, (counts.get(sev) ?? 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => SEVERITY_META[b[0]].rank - SEVERITY_META[a[0]].rank);
+  }, [ruleItems]);
 
   return (
     <>
-      <StatStrip
-        items={[
-          {
-            label: 'Adherence',
-            icon: ShieldCheck,
-            value: '—',
-            tone: 'muted',
-            hint: 'M9 Analytics backend disabled',
-          },
-          { label: 'Checks run', icon: ListChecks, value: '—', tone: 'muted' },
-          {
-            label: 'Flagged',
-            icon: OctagonAlert,
-            value: '—',
-            tone: 'muted',
-          },
-          {
-            label: 'Override ratio',
-            icon: Activity,
-            value: '—',
-            tone: 'muted',
-            hint: 'M7/M9 backend disabled',
-          },
-        ]}
-      />
+      {error ? (
+        <ErrorState
+          message={describeApiError(error)}
+          onRetry={() => {
+            void rules.reload();
+            void packs.reload();
+          }}
+        />
+      ) : (
+        <StatStrip
+          loading={loading}
+          items={[
+            { label: t('overview.activeRules'), icon: ShieldCheck, value: formatNumber(activeRules), tone: 'success' },
+            { label: t('overview.draftRules'), icon: PencilLine, value: formatNumber(draftRules) },
+            { label: t('overview.blockingRules'), icon: OctagonAlert, value: formatNumber(blockingRules), tone: blockingRules > 0 ? 'warning' : 'muted' },
+            { label: t('overview.policyPacks'), icon: FileStack, value: formatNumber((packs.data ?? []).length) },
+          ]}
+        />
+      )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_360px]">
         <Panel
-          title="Most violated clauses"
-          description="Policy clauses cited most often by flagged checks."
+          title={t('overview.ruleCoverage')}
+          description={t('overview.ruleCoverageDesc')}
+          actions={
+            <Link href="/admin/rules" className="inline-flex items-center gap-0.5 text-[13px] font-medium text-primary hover:underline">
+              {t('nav.rules-studio')} <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
+            </Link>
+          }
+          bodyClassName="px-5 pb-5"
+        >
+          {loading ? (
+            <Skeleton className="h-40 w-full" />
+          ) : (
+            <div className="grid gap-8 md:grid-cols-2">
+              <SegmentBar
+                label={t('overview.ruleCoverage')}
+                format={formatNumber}
+                segments={[
+                  { key: 'active', label: t('overview.activeRules'), value: activeRules, tone: 'brand' },
+                  { key: 'draft', label: t('overview.draftRules'), value: draftRules, tone: 'neutral' },
+                ]}
+              />
+              <div>
+                <p className="mb-3 text-[13px] font-medium">{t('overview.bySeverity')}</p>
+                {bySeverity.length === 0 ? (
+                  <p className="text-[13px] leading-5 text-muted-foreground">{t('overview.noActiveRules')}</p>
+                ) : (
+                  <BarList
+                    label={t('overview.bySeverity')}
+                    format={formatNumber}
+                    items={bySeverity.map(([sev, count]) => ({ key: sev, label: SEVERITY_META[sev].label, value: count }))}
+                  />
+                )}
+              </div>
+            </div>
+          )}
+        </Panel>
+
+        <QuickActions
+          actions={[
+            { href: '/admin/policies?upload=1', label: t('shell.action.uploadPolicy'), icon: FileUp },
+            { href: '/admin/rules/new', label: t('shell.action.createRule'), icon: Workflow },
+            { href: '/admin/users', label: t('nav.users-roles'), icon: UserPlus },
+            { href: '/admin/governance', label: t('nav.ai-governance'), icon: Gauge },
+          ]}
+        />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <Panel
+          title={t('overview.mostViolatedClauses')}
+          description={t('overview.mostViolatedClausesDesc')}
           bodyClassName="px-5 pb-5"
         >
           <EmptyState
-            icon={CheckCircle2}
-            title="Analytics metrics disabled"
-            description="M9 Analytics & Risk backend has been removed. Active rules and policy packs remain live on the right."
+            icon={ListChecks}
+            title={t('overview.analyticsDisabledTitle')}
+            description={t('overview.analyticsDisabledDesc')}
+            className="py-10"
           />
         </Panel>
-
-        <div className="space-y-6">
-          <Panel title="Rules and policies" bodyClassName="px-5 pb-5">
-            {rules.initialLoading || packs.initialLoading ? (
-              <Skeleton className="h-28 w-full" />
-            ) : rules.error || packs.error ? (
-              <p className="text-[13px] text-danger">{describeApiError(rules.error ?? packs.error)}</p>
-            ) : (
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
-                <Figure label="Active rules" value={activeRules} href="/admin/rules" />
-                <Figure label="Drafts and inactive" value={draftRules} href="/admin/rules" />
-                <Figure label="Blocking rules" value={blockingRules} href="/admin/rules" />
-                <Figure label="Policy packs" value={(packs.data ?? []).length} href="/admin/policies" />
-              </dl>
-            )}
-          </Panel>
-          <QuickActions
-            actions={[
-              { href: '/admin/policies?upload=1', label: 'Upload a policy document', icon: FileUp },
-              { href: '/admin/rules/new', label: 'Create a rule', icon: Workflow },
-              { href: '/admin/users', label: 'Manage users', icon: UserPlus },
-              { href: '/admin/governance', label: 'Adjust AI governance', icon: Gauge },
-            ]}
-          />
-          <HealthPanel />
-        </div>
+        <HealthPanel />
       </div>
     </>
   );
@@ -234,36 +376,26 @@ function TenantOverview() {
  * Shared pieces
  * ------------------------------------------------------------------------- */
 
-function Figure({ label, value, href }: { label: string; value: number; href: string }) {
-  return (
-    <div>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd>
-        <Link href={href} className="tabular text-xl font-semibold tracking-tight hover:text-primary">
-          {formatNumber(value)}
-        </Link>
-      </dd>
-    </div>
-  );
-}
-
 function QuickActions({
   actions,
 }: {
   actions: Array<{ href: string; label: string; icon: React.ComponentType<{ className?: string }> }>;
 }) {
+  const { t } = useLanguage();
   return (
-    <Panel title="Quick actions">
+    <Panel title={t('overview.quickActions')}>
       <ul className="border-t">
         {actions.map(({ href, label, icon: Icon }) => (
           <li key={href} className="border-b last:border-b-0">
             <Link
               href={href}
-              className="group flex items-center gap-3 px-5 py-2.5 text-[13px] font-medium transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none"
+              className="group flex items-center gap-3 px-5 py-2.5 text-[13px] font-medium transition-colors hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none"
             >
-              <Icon className="h-4 w-4 text-muted-foreground group-hover:text-primary" aria-hidden="true" />
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg border bg-card text-muted-foreground shadow-panel transition-colors group-hover:border-primary/30 group-hover:text-primary">
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
               <span className="flex-1">{label}</span>
-              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5 rtl:rotate-180" aria-hidden="true" />
             </Link>
           </li>
         ))}
@@ -273,11 +405,12 @@ function QuickActions({
 }
 
 function HealthPanel() {
+  const { t } = useLanguage();
   const health = useResource(() => analyticsApi.health(), []);
   const ok = health.data?.status === 'ok' && health.data.database !== 'down';
   return (
     <Panel
-      title="Service health"
+      title={t('overview.serviceHealth')}
       actions={
         <Button
           variant="ghost"
@@ -303,16 +436,20 @@ function HealthPanel() {
           <div className="flex items-center justify-between">
             <dt className="text-muted-foreground">API</dt>
             <dd className={cn('flex items-center gap-1.5 font-medium', ok ? 'text-success' : 'text-warning')}>
+              <span className="relative flex h-2 w-2" aria-hidden="true">
+                {ok ? <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-50" /> : null}
+                <span className={cn('relative inline-flex h-2 w-2 rounded-full', ok ? 'bg-success' : 'bg-warning')} />
+              </span>
               {ok ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> : <OctagonAlert className="h-3.5 w-3.5" aria-hidden="true" />}
-              {ok ? 'Operational' : humanizeEnum(health.data.status)}
+              {ok ? t('overview.operational') : humanizeEnum(health.data.status)}
             </dd>
           </div>
           <div className="flex items-center justify-between">
-            <dt className="text-muted-foreground">Database</dt>
+            <dt className="text-muted-foreground">{t('overview.database')}</dt>
             <dd className="font-medium">{humanizeEnum(health.data.database)}</dd>
           </div>
           <div className="flex items-center justify-between">
-            <dt className="text-muted-foreground">Checked</dt>
+            <dt className="text-muted-foreground">{t('overview.checked')}</dt>
             <dd className="text-muted-foreground">{formatRelative(health.data.timestamp)}</dd>
           </div>
         </dl>

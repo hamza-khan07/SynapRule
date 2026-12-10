@@ -46,6 +46,7 @@ import { describeApiError } from '@/lib/api-client';
 import { tenantsApi, usersApi } from '@/lib/api/endpoints';
 import { consumeQueryFlag } from '@/lib/form';
 import { formatRelative } from '@/lib/format';
+import { useLanguage } from '@/lib/i18n';
 import { ROLE_LABELS } from '@/lib/navigation';
 import type { PreviewAdminUser } from '@/lib/preview';
 import type { DisplayStatus } from '@/lib/status';
@@ -68,6 +69,7 @@ function userStatus(user: PreviewAdminUser): DisplayStatus {
 
 export default function AdminUsersPage() {
   const { user: me, isSuperAdmin, isTenantAdmin } = useSession();
+  const { t } = useLanguage();
   const canManage = isSuperAdmin || isTenantAdmin;
 
   const remote = useResource(
@@ -205,14 +207,14 @@ export default function AdminUsersPage() {
   return (
     <section aria-labelledby="page-heading" className="space-y-6">
       <PageHeader
-        title="Admin Users"
+        title={t('users.title')}
         meta={<DataSourcePill source="live" />}
-        description="Manage who can administer each workspace, what their role allows, and whether their account can sign in."
+        description={t('users.desc')}
         actions={
           canManage ? (
             <Button onClick={() => setFormState({ mode: 'create' })}>
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Add admin user
+              {t('users.add')}
             </Button>
           ) : undefined
         }
@@ -300,7 +302,7 @@ export default function AdminUsersPage() {
                 {filtered.map((u) => {
                   const isMe = u.id === me.id;
                   return (
-                    <TableRow key={u.id} className="hover:bg-[hsl(220_20%_97.5%)]">
+                    <TableRow key={u.id} className="hover:bg-accent/50">
                       <TableCell>
                         <div className="flex items-center gap-3">
                           <Avatar name={u.fullName} size="lg" />

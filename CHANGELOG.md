@@ -2,6 +2,30 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.29-ui-visual-redesign] - 2026-12-11
+### Changed
+- **Complete visual redesign of the web console (`apps/web`)**. Visual and UX only: no API, authentication or business-logic changes.
+  - **Theme system**: new [`ThemeProvider`](apps/web/src/lib/theme.tsx) with Light, Dark and System modes, stored per browser (`synaprule.theme`), applied before first paint (no flash), following OS changes in System mode and syncing across tabs. Switch it from the header ([`ThemeSwitcher`](apps/web/src/components/shell/theme-switcher.tsx)), the sign-in page, or **Settings → Interface → Appearance**. Labels translated for EN / UR / Roman Urdu.
+  - **Design tokens**: rebuilt light and dark palettes in [`globals.css`](apps/web/src/app/globals.css) (indigo `#4F46E5` + violet `#8B5CF6`; deep navy dark mode with layered surfaces). Added `primary-solid`, `brand`, `subtle`, `track`, `tooltip`, sidebar and JSON-Logic code-colour tokens. Shadows now come from CSS variables. Light-only hardcoded colours across components were replaced with tokens.
+  - **Typography**: Instrument Sans for the UI and JetBrains Mono for code (were IBM Plex Sans and IBM Plex Mono). Noto Naskh Arabic is unchanged.
+  - **Brand**: new "synapse S" logo mark, wordmark and lockup ([`logo.tsx`](apps/web/src/components/shell/logo.tsx)), an SVG favicon (`public/icon.svg`), and a decorative animated synapse field for the dashboard hero and the sign-in page.
+  - **Shell**: Linear-style frame. The sidebar sits on the window background and the content is an inset rounded sheet with its own scroll. Navigation items use per-module hue tiles; there are a theme toggle in the header, a role chip in the account menu, gradient avatars, and a refreshed mobile drawer and loading skeleton.
+  - **Components**: restyled buttons (gradient primary), inputs, selects, tables, badges (pill), tabs, segmented controls, switches, progress bars, dialogs, sheets, dropdowns, popovers, tooltips, toasts (theme-aware) and alerts. `PageHeader` now shows the module's icon tile automatically, based on the route.
+  - **Dashboard (`/overview`)**: hero with greeting and primary actions. The platform view adds a tenant-growth area chart (crosshair and keyboard-readable), a tenant-status segment bar and tenants by sector. The tenant view shows live rule and policy-pack counts, rule coverage and active rules by severity. The tenant view's former placeholder KPI strip (adherence, checks run, flagged, override ratio), which always showed "—", was replaced by these live counts; the analytics-disabled notice remains.
+  - **Sign-in (`/login`)**: split layout with a brand panel, plus theme and language toggles.
+  - New chart primitives `AreaChart` and `SegmentBar` in [`charts.tsx`](apps/web/src/components/admin/charts.tsx).
+- Verified with `tsc`, ESLint, 20 Vitest tests and `next build`. Browser-checked in light and dark at 1024 px, 1440 px and 375 px against a synthetic mock API. Not yet checked against the live API with a signed-in session.
+
+## [0.1.28-registration-validation-and-i18n] - 2026-12-10
+### Added & Fixed
+- **Strict Email & Password Registration Validation (`packages/shared`, `apps/api`, `apps/web`)**:
+  - Added `ValidEmailSchema` (proper format, domain TLD, no leading/trailing/consecutive dots) and `StrongPasswordSchema` (minimum 8 characters, at least one lowercase letter `[a-z]`, one number `[0-9]`, and one special character) in [`packages/shared/src/schemas/common.ts`](packages/shared/src/schemas/common.ts), wired into `CreateUserRequestSchema`, `CreateTenantRequestSchema`, `UpdateMyPreferencesRequestSchema`, and `LoginRequestSchema`.
+  - Updated [`generateTemporaryPassword`](apps/web/src/lib/form.ts) to always satisfy `StrongPasswordSchema`, surfaced validation messages & hints directly in [`UserFormDialog`](apps/web/src/components/admin/users/user-form-dialog.tsx), [`CreateTenantDialog`](apps/web/src/components/admin/tenants/create-tenant-dialog.tsx), [`/settings`](apps/web/src/app/(dashboard)/settings/page.tsx), and [`/login`](apps/web/src/app/login/page.tsx), and added schema + Supertest coverage.
+  - Sanitized [`.env.example`](.env.example) by replacing exposed Neon database host/credentials with local placeholder values and clearing the placeholder `LLM_CLOUD_API_KEY` value.
+- **Full App Urdu & Roman Urdu Language Switching (`apps/web`, `apps/api`)**:
+  - Fixed [`LanguageProvider`](apps/web/src/lib/i18n.tsx) and [`LanguageSwitcher`](apps/web/src/components/shell/language-switcher.tsx) to sync `document.documentElement.lang`/`dir`, `session.user.language`, and `localStorage`, and converted [`DashboardShell`](apps/web/src/components/shell/dashboard-shell.tsx) + [`globals.css`](apps/web/src/app/globals.css) positioning to RTL-safe logical CSS properties (`start-0`, `ps-`, `pe-`, `border-e`, `rtl:rotate-180`).
+  - Expanded English, Urdu (`ur`), and Roman Urdu (`roman_urdu`) translations across navigation, command palette, notifications popover, `/login`, `/settings`, `/overview`, admin screens (`/admin/users`, `/admin/policies`, `/admin/rules`, `/admin/governance`, `/super-admin/tenants`), `/analytics`, `/audit`, `/reviewer`, and backend coaching fallback/abstention messages in [`coaching/service.ts`](apps/api/src/modules/coaching/service.ts).
+
 ## [0.1.27-editable-settings-profile] - 2026-12-09
 ### Added
 - **Editable Profile Settings (`packages/shared`, `apps/api`, `apps/web`)**:

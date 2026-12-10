@@ -9,7 +9,7 @@ const DOT_COLORS: Record<string, string> = {
   danger: 'bg-danger',
   info: 'bg-info',
   neutral: 'bg-neutral',
-  outline: 'bg-[hsl(220_12%_70%)]',
+  outline: 'bg-muted-foreground/50',
 };
 
 export function StatusBadge({ status, className }: { status: DisplayStatus; className?: string }) {

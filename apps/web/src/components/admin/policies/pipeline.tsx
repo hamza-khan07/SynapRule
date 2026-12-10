@@ -38,9 +38,9 @@ export function PipelineSteps({
               className={cn(
                 'flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border text-[10px] font-semibold',
                 isFailedStep
-                  ? 'border-danger bg-danger text-white'
+                  ? 'border-danger bg-danger text-white dark:text-background'
                   : complete
-                    ? 'border-primary bg-primary text-white'
+                    ? 'border-primary-solid bg-primary-solid text-white'
                     : active
                       ? 'border-primary bg-info-soft text-primary'
                       : 'border-border bg-card text-muted-foreground',

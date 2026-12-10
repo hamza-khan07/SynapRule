@@ -20,10 +20,25 @@ const config: Config = {
         ring: 'hsl(var(--ring))',
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
-        sidebar: 'hsl(var(--sidebar))',
+        sidebar: {
+          DEFAULT: 'hsl(var(--sidebar))',
+          active: 'hsl(var(--sidebar-active))',
+          hover: 'hsl(var(--sidebar-hover))',
+        },
         primary: {
           DEFAULT: 'hsl(var(--primary))',
           foreground: 'hsl(var(--primary-foreground))',
+          solid: 'hsl(var(--primary-solid))',
+        },
+        brand: {
+          DEFAULT: 'hsl(var(--brand))',
+          violet: 'hsl(var(--brand-violet))',
+        },
+        subtle: 'hsl(var(--subtle))',
+        track: 'hsl(var(--track))',
+        tooltip: {
+          DEFAULT: 'hsl(var(--tooltip))',
+          foreground: 'hsl(var(--tooltip-foreground))',
         },
         secondary: {
           DEFAULT: 'hsl(var(--secondary))',
@@ -62,9 +77,10 @@ const config: Config = {
         sm: 'calc(var(--radius) - 6px)',
       },
       boxShadow: {
-        panel: '0 1px 2px 0 rgb(15 27 45 / 0.04), 0 1px 3px 0 rgb(15 27 45 / 0.03)',
-        raised: '0 4px 12px -2px rgb(15 27 45 / 0.08), 0 2px 4px -2px rgb(15 27 45 / 0.05)',
-        overlay: '0 24px 48px -12px rgb(15 27 45 / 0.22), 0 4px 12px -4px rgb(15 27 45 / 0.08)',
+        panel: 'var(--shadow-panel)',
+        raised: 'var(--shadow-raised)',
+        overlay: 'var(--shadow-overlay)',
+        glow: 'var(--shadow-glow)',
       },
       fontSize: {
         '2xs': ['0.6875rem', { lineHeight: '1rem' }],
@@ -91,6 +107,10 @@ const config: Config = {
           '0%': { backgroundPosition: '-400px 0' },
           '100%': { backgroundPosition: '400px 0' },
         },
+        'sheen': {
+          '0%': { transform: 'translateX(-120%)' },
+          '100%': { transform: 'translateX(220%)' },
+        },
         'progress-indeterminate': {
           '0%': { transform: 'translateX(-100%)' },
           '100%': { transform: 'translateX(250%)' },
@@ -103,6 +123,7 @@ const config: Config = {
         'slide-in-left': 'slide-in-left 240ms cubic-bezier(0.16, 1, 0.3, 1)',
         'pop-in': 'pop-in 140ms cubic-bezier(0.16, 1, 0.3, 1)',
         shimmer: 'shimmer 1.4s linear infinite',
+        sheen: 'sheen 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite',
         'progress-indeterminate': 'progress-indeterminate 1.3s ease-in-out infinite',
       },
     },

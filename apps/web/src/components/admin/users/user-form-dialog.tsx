@@ -5,6 +5,7 @@ import { Check, Minus } from 'lucide-react';
 import {
   CreateUserRequestSchema,
   Language,
+  PASSWORD_REQUIREMENTS_HINT,
   RoleName,
   type Language as LanguageT,
   type RoleName as RoleNameT,
@@ -140,8 +141,6 @@ export function UserFormDialog({
       { fullName, email, password, role, language, tenantId: chosenTenant?.id },
       {
         fullName: 'Enter a name of 2–120 characters.',
-        email: 'Enter a valid email address.',
-        password: 'Use 8–128 characters.',
       },
     );
     const extra: FieldErrors<FormKey> = {};
@@ -225,7 +224,14 @@ export function UserFormDialog({
                 </Field>
               )}
               {editing ? null : (
-                <Field id={fid('password')} label="Temporary password" error={errors.password} hint="8–128 characters." required className="sm:col-span-2">
+                <Field
+                  id={fid('password')}
+                  label="Temporary password"
+                  error={errors.password}
+                  hint={PASSWORD_REQUIREMENTS_HINT}
+                  required
+                  className="sm:col-span-2"
+                >
                   {(p) => (
                     <Input {...p} className="font-mono text-[13px]" value={password} autoComplete="new-password" onChange={(e) => { setPassword(e.target.value); clear('password'); }} />
                   )}
@@ -247,7 +253,7 @@ export function UserFormDialog({
                       onClick={() => setRole(r)}
                       className={cn(
                         'flex flex-col items-start gap-0.5 rounded-lg border px-3.5 py-2.5 text-left transition-[border-color,box-shadow,background-color]',
-                        selected ? 'border-primary bg-info-soft/60 shadow-[0_0_0_1px_hsl(var(--primary))]' : 'hover:border-[hsl(220_14%_78%)] hover:bg-muted/40',
+                        selected ? 'border-primary bg-info-soft/60 shadow-[0_0_0_1px_hsl(var(--primary))]' : 'hover:border-muted-foreground/40 hover:bg-subtle',
                       )}
                     >
                       <span className="text-[13px] font-medium">{ROLE_LABELS[r]}</span>

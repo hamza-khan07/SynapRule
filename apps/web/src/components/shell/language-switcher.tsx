@@ -12,11 +12,14 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { usersApi } from '@/lib/api/endpoints';
 import { LANGUAGE_OPTIONS, useLanguage } from '@/lib/i18n';
+import { useOptionalSession } from './session-context';
 
-/** EN / UR / Roman-Urdu switcher for coaching screens and AI responses (FR-C.4, FR-5.4). */
-export function LanguageSwitcher() {
-  const { language, setLanguage } = useLanguage();
+/** EN / UR / Roman-Urdu switcher for app UI and AI responses (`FR-C.4`, `FR-5.4`). */
+export function LanguageSwitcher({ persistToApi = true }: { persistToApi?: boolean } = {}) {
+  const { language, setLanguage, t } = useLanguage();
+  const session = useOptionalSession();
   const current = LANGUAGE_OPTIONS.find((o) => o.value === language) ?? LANGUAGE_OPTIONS[0]!;
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -33,7 +36,7 @@ export function LanguageSwitcher() {
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-60">
         <DropdownMenuLabel className="text-xs font-normal leading-4">
-          Language for coaching screens and AI answers
+          {t('shell.langMenuHint')}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {LANGUAGE_OPTIONS.map((option) => (
@@ -41,7 +44,12 @@ export function LanguageSwitcher() {
             key={option.value}
             onSelect={() => {
               setLanguage(option.value);
-              void usersApi.updateLanguage(option.value as Language).catch(() => undefined);
+              if (session) {
+                session.updateUser({ ...session.user, language: option.value as Language });
+              }
+              if (persistToApi) {
+                void usersApi.updateLanguage(option.value as Language).catch(() => undefined);
+              }
             }}
             aria-checked={option.value === language}
             role="menuitemradio"
@@ -49,7 +57,7 @@ export function LanguageSwitcher() {
             <span className="flex-1">
               {option.label}
               {option.native !== option.label ? (
-                <span className="ml-2 text-muted-foreground" lang="ur">
+                <span className="ms-2 text-muted-foreground" lang="ur">
                   {option.native}
                 </span>
               ) : null}

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { CornerDownLeft, Plus, Search, type LucideIcon } from 'lucide-react';
 import { DialogOverlay } from '@/components/ui/dialog';
+import { useOptionalLanguage } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 export interface CommandItem {
@@ -26,6 +27,7 @@ export function CommandPalette({
   items: CommandItem[];
 }) {
   const router = useRouter();
+  const lang = useOptionalLanguage();
   const [query, setQuery] = React.useState('');
   const [active, setActive] = React.useState(0);
   const listId = React.useId();
@@ -75,7 +77,7 @@ export function CommandPalette({
       <DialogPrimitive.Portal>
         <DialogOverlay />
         <DialogPrimitive.Content
-          className="fixed left-1/2 top-[14vh] z-50 w-[calc(100vw-2rem)] max-w-[560px] -translate-x-1/2 overflow-hidden rounded-xl border bg-card shadow-overlay focus:outline-none data-[state=open]:animate-pop-in"
+          className="fixed left-1/2 top-[14vh] z-50 w-[calc(100vw-2rem)] max-w-[560px] -translate-x-1/2 overflow-hidden rounded-2xl border bg-popover shadow-overlay focus:outline-none data-[state=open]:animate-pop-in"
           aria-describedby={undefined}
         >
           <DialogPrimitive.Title className="visually-hidden">Search SynapRule</DialogPrimitive.Title>
@@ -87,32 +89,33 @@ export function CommandPalette({
               aria-expanded="true"
               aria-controls={listId}
               aria-activedescendant={filtered[active] ? `${listId}-${filtered[active].id}` : undefined}
-              aria-label="Search pages and actions"
+              aria-label={lang ? lang.t('shell.searchPlaceholder') : 'Search pages and actions'}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
                 setActive(0);
               }}
               onKeyDown={onKeyDown}
-              placeholder="Search pages and actions…"
+              placeholder={lang ? lang.t('shell.searchPlaceholder') : 'Search pages and actions…'}
               className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground focus-visible:outline-none"
             />
             <kbd className="hidden rounded border bg-muted px-1.5 py-0.5 font-sans text-[11px] text-muted-foreground sm:inline">
               Esc
             </kbd>
           </div>
-          <div id={listId} role="listbox" aria-label="Results" className="max-h-[340px] overflow-y-auto p-1.5">
+          <div id={listId} role="listbox" aria-label="Results" className="scroll-thin max-h-[340px] overflow-y-auto p-1.5">
             {filtered.length === 0 ? (
               <p className="px-3 py-8 text-center text-[13px] text-muted-foreground">
-                No pages or actions match “{query}”.
+                {lang ? lang.t('shell.noMatches', { query }) : `No pages or actions match “${query}”.`}
               </p>
             ) : (
               groups.map((group) => {
                 const groupItems = filtered.filter((item) => item.group === group);
                 if (groupItems.length === 0) return null;
+                const groupLabel = lang ? lang.t(group === 'Pages' ? 'shell.pages' : 'shell.actions') : group;
                 return (
-                  <div key={group} role="group" aria-label={group} className="py-1">
-                    <p className="px-2.5 pb-1 pt-1.5 text-xs font-medium text-muted-foreground">{group}</p>
+                  <div key={group} role="group" aria-label={groupLabel} className="py-1">
+                    <p className="px-2.5 pb-1 pt-1.5 text-xs font-medium text-muted-foreground">{groupLabel}</p>
                     {groupItems.map((item) => {
                       const index = filtered.indexOf(item);
                       const selected = index === active;
@@ -136,7 +139,7 @@ export function CommandPalette({
                           <span className="flex-1">
                             <span className="font-medium">{item.label}</span>
                             {item.hint ? (
-                              <span className="ml-2 text-muted-foreground">{item.hint}</span>
+                              <span className="ms-2 text-muted-foreground">{item.hint}</span>
                             ) : null}
                           </span>
                           {selected ? (

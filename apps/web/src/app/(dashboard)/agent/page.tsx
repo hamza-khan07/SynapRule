@@ -49,21 +49,28 @@ export default function AgentHomePage() {
       <div className="grid gap-4 md:grid-cols-[1.4fr_1fr]">
         <Link
           href="/coaching/submit"
-          className="group relative overflow-hidden rounded-xl border border-primary/20 bg-primary p-6 text-primary-foreground shadow-raised transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 hover:-translate-y-0.5"
+          className="bg-brand-gradient group relative overflow-hidden rounded-2xl p-6 text-white shadow-glow transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 hover:-translate-y-0.5"
         >
-          <ClipboardCheck className="h-6 w-6 opacity-90" aria-hidden="true" />
-          <h2 className="mt-4 text-lg font-semibold">{t('agent.check.title')}</h2>
-          <p className="mt-1 max-w-md text-sm leading-6 text-primary-foreground/80">{t('agent.check.body')}</p>
-          <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium">
+          <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(80%_120%_at_100%_0%,rgb(255_255_255/0.22),transparent_55%)]" />
+          <span aria-hidden="true" className="pointer-events-none absolute -bottom-16 -end-10 h-48 w-48 rounded-full border border-white/15" />
+          <span aria-hidden="true" className="pointer-events-none absolute -bottom-24 -end-20 h-72 w-72 rounded-full border border-white/10" />
+          <span className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25 backdrop-blur">
+            <ClipboardCheck className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <h2 className="relative mt-4 text-lg font-semibold">{t('agent.check.title')}</h2>
+          <p className="relative mt-1 max-w-md text-sm leading-6 text-white/80">{t('agent.check.body')}</p>
+          <span className="relative mt-5 inline-flex items-center gap-1.5 text-sm font-medium">
             {t('agent.check.cta')}
             <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" aria-hidden="true" />
           </span>
         </Link>
         <Link
           href="/coaching/ask"
-          className="group rounded-xl border bg-card p-6 shadow-panel transition-[transform,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 hover:-translate-y-0.5 hover:shadow-raised"
+          className="group rounded-2xl border bg-card p-6 shadow-panel transition-[transform,box-shadow,border-color] hover:border-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 hover:-translate-y-0.5 hover:shadow-raised"
         >
-          <MessageSquareText className="h-6 w-6 text-primary" aria-hidden="true" />
+          <span className="module-tile flex h-10 w-10 items-center justify-center rounded-xl" style={{ ['--tile-h' as string]: 266 }}>
+            <MessageSquareText className="h-5 w-5" aria-hidden="true" />
+          </span>
           <h2 className="mt-4 text-lg font-semibold">{t('agent.ask.title')}</h2>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">{t('agent.ask.body')}</p>
           <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-primary">

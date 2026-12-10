@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/primitives';
 import { Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatDateTime, formatNumber, humanizeEnum } from '@/lib/format';
+import { useLanguage } from '@/lib/i18n';
 import { useResource } from '@/lib/use-resource';
 import { cn } from '@/lib/utils';
 
@@ -31,6 +32,7 @@ interface VerificationRun {
 }
 
 export default function AuditConsolePage() {
+  const { t } = useLanguage();
   const [scope, setScope] = React.useState<Scope>('full');
   const [fromSeq, setFromSeq] = React.useState('1');
   const [toSeq, setToSeq] = React.useState('');
@@ -82,14 +84,14 @@ export default function AuditConsolePage() {
   return (
     <section aria-labelledby="page-heading" className="space-y-6">
       <PageHeader
-        title="Audit Ledger"
+        title={t('audit.title')}
         meta={
           <DataSourcePill
             source="preview"
             detail="M7 Tamper-Evident Audit Ledger backend has been removed; dashboard UI is preserved."
           />
         }
-        description="Every rule change, override, verdict and AI decision is appended to a hash-chained ledger. Verify it to prove nothing was altered or removed."
+        description={t('audit.desc')}
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -144,7 +146,7 @@ export default function AuditConsolePage() {
             )}
           </section>
 
-          <Panel title="Verification history" description="Runs from this browser session. Each run is also recorded in the ledger.">
+          <Panel title={t('audit.verifyHistory')} description="Runs from this browser session. Each run is also recorded in the ledger.">
             {runs.length === 0 ? (
               <EmptyState icon={Link2} title="No verifications yet" description="Run a verification to see results here." />
             ) : (
@@ -181,7 +183,7 @@ export default function AuditConsolePage() {
           </Panel>
 
           <Panel
-            title="Ledger entries"
+            title={t('audit.entries')}
             description={
               entries.data
                 ? `Showing latest ${entries.data.items.length} of ${formatNumber(entries.data.totalCount)} append-only records`
@@ -207,8 +209,8 @@ export default function AuditConsolePage() {
             {!entries.data || entries.data.items.length === 0 ? (
               <EmptyState
                 icon={Fingerprint}
-                title="Audit ledger backend disabled"
-                description="M7 Tamper-Evident Audit Ledger backend has been removed; live entries are unavailable."
+                title={t('audit.emptyTitle')}
+                description={t('audit.emptyDesc')}
               />
             ) : (
               <TableContainer>
@@ -274,7 +276,7 @@ export default function AuditConsolePage() {
             ) : null}
             <Button className="w-full" onClick={() => void verify()} loading={running}>
               <Fingerprint className="h-4 w-4" aria-hidden="true" />
-              Verify ledger
+              {t('audit.verifyBtn')}
             </Button>
           </Panel>
 
