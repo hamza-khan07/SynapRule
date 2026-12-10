@@ -71,6 +71,12 @@ export interface UpdateUserRepoInput {
   language?: Language;
 }
 
+export interface UpdateMyProfileInput {
+  fullName?: string;
+  email?: string;
+  language?: Language;
+}
+
 export interface UpdateUserRepoResult {
   previous: UserDto;
   updated: UserDto;
@@ -97,6 +103,11 @@ export interface TenancyIdentityRepository {
   updateUser?(input: UpdateUserRepoInput): Promise<UpdateUserRepoResult | null>;
   findNonPlatformUserTenantId?(userId: string): Promise<string | null>;
   updateUserLanguage?(tenantId: string, userId: string, language: Language): Promise<AuthUserDto | null>;
+  updateMyProfile?(
+    tenantId: string,
+    userId: string,
+    input: UpdateMyProfileInput,
+  ): Promise<AuthUserDto | null>;
   listTeamsByTenant?(tenantId: string): Promise<TeamDto[]>;
 }
 
@@ -619,36 +630,59 @@ export class PrismaTenancyIdentityRepository implements TenancyIdentityRepositor
     userId: string,
     language: Language,
   ): Promise<AuthUserDto | null> {
-    return withTenantTransaction(
-      this.prisma,
-      tenantId,
-      async (tx) => {
-        const existing = await tx.user.findUnique({ where: { id: userId }, select: { id: true } });
-        if (!existing) return null;
+    return this.updateMyProfile(tenantId, userId, { language });
+  }
 
-        const saved = await tx.user.update({
-          where: { id: userId },
-          data: { language },
-          include: {
-            tenant: { select: { slug: true } },
-            role: { select: { name: true } },
-          },
-        });
+  public async updateMyProfile(
+    tenantId: string,
+    userId: string,
+    input: UpdateMyProfileInput,
+  ): Promise<AuthUserDto | null> {
+    try {
+      return await withTenantTransaction(
+        this.prisma,
+        tenantId,
+        async (tx) => {
+          const existing = await tx.user.findUnique({ where: { id: userId }, select: { id: true } });
+          if (!existing) return null;
 
-        return {
-          id: saved.id,
-          tenantId: saved.tenantId,
-          tenantSlug: saved.tenant.slug,
-          email: saved.email,
-          fullName: saved.fullName,
-          role: saved.role.name as RoleName,
-          teamId: saved.teamId,
-          language: saved.language as Language,
-          tokenVersion: saved.tokenVersion,
-        };
-      },
-      this.dbOptions,
-    );
+          const saved = await tx.user.update({
+            where: { id: userId },
+            data: {
+              ...(input.fullName !== undefined ? { fullName: input.fullName } : {}),
+              ...(input.email !== undefined ? { email: input.email.toLowerCase() } : {}),
+              ...(input.language !== undefined ? { language: input.language } : {}),
+            },
+            include: {
+              tenant: { select: { slug: true } },
+              role: { select: { name: true } },
+            },
+          });
+
+          return {
+            id: saved.id,
+            tenantId: saved.tenantId,
+            tenantSlug: saved.tenant.slug,
+            email: saved.email,
+            fullName: saved.fullName,
+            role: saved.role.name as RoleName,
+            teamId: saved.teamId,
+            language: saved.language as Language,
+            tokenVersion: saved.tokenVersion,
+          };
+        },
+        this.dbOptions,
+      );
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new ConflictError(
+          'An account with this email already exists',
+          undefined,
+          'EMAIL_EXISTS',
+        );
+      }
+      throw err;
+    }
   }
 
   public async listTeamsByTenant(tenantId: string): Promise<TeamDto[]> {

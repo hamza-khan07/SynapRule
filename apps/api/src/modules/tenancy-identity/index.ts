@@ -14,7 +14,11 @@ import {
   type NavigationMenuKey,
   type RequireTenantOptions,
 } from './middleware.js';
-import { PrismaTenancyIdentityRepository, type TenancyIdentityRepository } from './repository.js';
+import {
+  PrismaTenancyIdentityRepository,
+  type TenancyIdentityRepository,
+  type UpdateMyProfileInput,
+} from './repository.js';
 import { createTenancyIdentityRouter } from './routes.js';
 import { TenancyIdentityService, type AuthenticatedPrincipal } from './service.js';
 import {
@@ -39,6 +43,7 @@ export {
   type RequireTenantOptions,
   type SessionStore,
   type TenancyIdentityRepository,
+  type UpdateMyProfileInput,
 };
 
 export interface CreateTenancyIdentityModuleOptions {

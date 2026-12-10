@@ -53,9 +53,15 @@ export const UpdateUserRequestSchema = UpdateUserRoleRequestSchema.refine(
 );
 export type UpdateUserRequest = z.infer<typeof UpdateUserRequestSchema>;
 
-export const UpdateMyPreferencesRequestSchema = z.object({
-  language: LanguageSchema,
-});
+export const UpdateMyPreferencesRequestSchema = z
+  .object({
+    fullName: z.string().trim().min(2).max(120).optional(),
+    email: z.string().trim().email().max(255).optional(),
+    language: LanguageSchema.optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'At least one profile field must be provided for update',
+  });
 export type UpdateMyPreferencesRequest = z.infer<typeof UpdateMyPreferencesRequestSchema>;
 
 export const TeamDtoSchema = z.object({

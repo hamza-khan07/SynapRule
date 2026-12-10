@@ -1,14 +1,19 @@
 'use client';
 
 import * as React from 'react';
-import { Clock, KeyRound, Link2, LockKeyhole, LogOut, PanelLeftClose, ShieldCheck, UserRound } from 'lucide-react';
-import { Language } from '@synaprule/shared';
+import { Clock, KeyRound, Link2, LockKeyhole, LogOut, PanelLeftClose, Save, ShieldCheck, UserRound } from 'lucide-react';
+import { Language, UpdateMyPreferencesRequestSchema, type UpdateMyPreferencesRequest } from '@synaprule/shared';
 import { DataSourcePill, DetailList, PageHeader, Panel } from '@/components/admin/page';
 import { Avatar } from '@/components/shell/dashboard-shell';
 import { useSession } from '@/components/shell/session-context';
 import { Button } from '@/components/ui/button';
+import { Field } from '@/components/ui/field';
+import { Input, Select } from '@/components/ui/input';
 import { Switch } from '@/components/ui/primitives';
-import { getApiBaseUrl } from '@/lib/api-client';
+import { toast } from '@/components/ui/toaster';
+import { describeApiError, getApiBaseUrl } from '@/lib/api-client';
+import { usersApi } from '@/lib/api/endpoints';
+import { LANGUAGE_OPTIONS, isLanguage, useLanguage } from '@/lib/i18n';
 import { ROLE_LABELS } from '@/lib/navigation';
 import { readSidebarCollapsed, writeSidebarCollapsed } from '@/lib/preferences';
 
@@ -18,18 +23,77 @@ const SESSION_IDLE_MINUTES = 30;
 const LOCKOUT_ATTEMPTS = 5;
 const LOCKOUT_MINUTES = 15;
 
-const LANGUAGE_LABELS: Record<string, string> = {
-  [Language.EN]: 'English',
-  [Language.UR]: 'Urdu',
-  [Language.ROMAN_URDU]: 'Roman Urdu',
-};
-
 export default function SettingsPage() {
-  const { user, signOut } = useSession();
+  const { user, signOut, updateUser } = useSession();
+  const { setLanguage: setUiLanguage } = useLanguage();
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
 
+  const [fullName, setFullName] = React.useState(user.fullName);
+  const [email, setEmail] = React.useState(user.email);
+  const [language, setLanguage] = React.useState<Language>(user.language);
+  const [fieldErrors, setFieldErrors] = React.useState<{ fullName?: string; email?: string }>({});
+  const [savingProfile, setSavingProfile] = React.useState(false);
+
+  React.useEffect(() => {
+    setFullName(user.fullName);
+    setEmail(user.email);
+    setLanguage(user.language);
+    setFieldErrors({});
+  }, [user.fullName, user.email, user.language]);
+
   React.useEffect(() => setSidebarCollapsed(readSidebarCollapsed()), []);
+
+  const dirty =
+    fullName.trim() !== user.fullName ||
+    email.trim().toLowerCase() !== user.email.toLowerCase() ||
+    language !== user.language;
+
+  function resetProfileForm() {
+    setFullName(user.fullName);
+    setEmail(user.email);
+    setLanguage(user.language);
+    setFieldErrors({});
+  }
+
+  async function handleSaveProfile(event: React.FormEvent) {
+    event.preventDefault();
+    if (!dirty || savingProfile) return;
+
+    const patch: UpdateMyPreferencesRequest = {};
+    if (fullName.trim() !== user.fullName) patch.fullName = fullName.trim();
+    if (email.trim().toLowerCase() !== user.email.toLowerCase()) patch.email = email.trim();
+    if (language !== user.language) patch.language = language;
+
+    const parsed = UpdateMyPreferencesRequestSchema.safeParse(patch);
+    if (!parsed.success) {
+      const nextErrors: { fullName?: string; email?: string } = {};
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0];
+        if (key === 'fullName' && !nextErrors.fullName) nextErrors.fullName = issue.message;
+        if (key === 'email' && !nextErrors.email) nextErrors.email = issue.message;
+      }
+      setFieldErrors(nextErrors);
+      return;
+    }
+
+    setFieldErrors({});
+    setSavingProfile(true);
+    try {
+      const res = await usersApi.updateMe(parsed.data);
+      updateUser(res.user, res.allowedMenus);
+      if (isLanguage(res.user.language)) {
+        setUiLanguage(res.user.language);
+      }
+      toast.success('Profile updated', {
+        description: `${res.user.fullName} (${res.user.email})`,
+      });
+    } catch (err) {
+      toast.error('Could not update profile', { description: describeApiError(err) });
+    } finally {
+      setSavingProfile(false);
+    }
+  }
 
   return (
     <section aria-labelledby="page-heading" className="space-y-6">
@@ -42,22 +106,80 @@ export default function SettingsPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title={<span className="flex items-center gap-2"><UserRound className="h-4 w-4 text-muted-foreground" aria-hidden="true" />Profile</span>} bodyClassName="px-5 pb-5">
           <div className="mb-4 flex items-center gap-3">
-            <Avatar name={user.fullName} size="lg" />
+            <Avatar name={fullName.trim() || user.fullName} size="lg" />
             <div className="min-w-0">
-              <p className="truncate text-[15px] font-semibold">{user.fullName}</p>
-              <p className="truncate text-[13px] text-muted-foreground">{user.email}</p>
+              <p className="truncate text-[15px] font-semibold">{fullName.trim() || user.fullName}</p>
+              <p className="truncate text-[13px] text-muted-foreground">{email.trim() || user.email}</p>
             </div>
           </div>
-          <DetailList
-            items={[
-              { label: 'Role', value: ROLE_LABELS[user.role] },
-              { label: 'Workspace', value: <code className="font-mono text-[13px]">{user.tenantSlug}</code> },
-              { label: 'Language', value: LANGUAGE_LABELS[user.language] ?? user.language },
-            ]}
-          />
-          <p className="mt-4 text-xs leading-5 text-muted-foreground">
-            Your name, email and role are managed by your administrator.
-          </p>
+
+          <form onSubmit={(e) => void handleSaveProfile(e)} className="space-y-4">
+            <Field id="profile-full-name" label="Full name" required error={fieldErrors.fullName}>
+              {(props) => (
+                <Input
+                  {...props}
+                  value={fullName}
+                  maxLength={120}
+                  onChange={(e) => {
+                    setFullName(e.target.value);
+                    if (fieldErrors.fullName) setFieldErrors((prev) => ({ ...prev, fullName: undefined }));
+                  }}
+                />
+              )}
+            </Field>
+
+            <Field id="profile-email" label="Email" required error={fieldErrors.email}>
+              {(props) => (
+                <Input
+                  {...props}
+                  type="email"
+                  value={email}
+                  maxLength={255}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                  }}
+                />
+              )}
+            </Field>
+
+            <Field id="profile-language" label="Language">
+              {(props) => (
+                <Select
+                  {...props}
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value as Language)}
+                >
+                  {LANGUAGE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}{opt.native !== opt.label ? ` (${opt.native})` : ''}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+
+            <DetailList
+              items={[
+                { label: 'Role', value: ROLE_LABELS[user.role] },
+                { label: 'Workspace', value: <code className="font-mono text-[13px]">{user.tenantSlug}</code> },
+              ]}
+            />
+
+            <p className="text-xs leading-5 text-muted-foreground">
+              Role and workspace are locked by tenant security policy.
+            </p>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+              <Button type="button" variant="outline" disabled={!dirty || savingProfile} onClick={resetProfileForm}>
+                Reset
+              </Button>
+              <Button type="submit" loading={savingProfile} disabled={!dirty || savingProfile}>
+                <Save className="h-4 w-4" aria-hidden="true" />
+                Save changes
+              </Button>
+            </div>
+          </form>
         </Panel>
 
         <Panel title={<span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-muted-foreground" aria-hidden="true" />Security</span>} bodyClassName="px-5 pb-5">

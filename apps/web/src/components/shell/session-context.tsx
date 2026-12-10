@@ -12,6 +12,7 @@ export interface SessionValue {
   /** True when the user may author / mutate tenant content (packs, uploads, rules). */
   canAuthorRules: boolean;
   signOut: () => Promise<void>;
+  updateUser: (user: AuthUserDto, allowedMenus?: NavigationMenuKey[]) => void;
 }
 
 const SessionContext = React.createContext<SessionValue | null>(null);

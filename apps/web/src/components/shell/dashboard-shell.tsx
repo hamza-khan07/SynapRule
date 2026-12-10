@@ -121,6 +121,16 @@ export function DashboardShell({ children }: DashboardShellProps) {
     }
   }, [router]);
 
+  const updateUser = React.useCallback(
+    (nextUser: AuthUserDto, nextMenus?: NavigationMenuKey[]) => {
+      setUser(nextUser);
+      if (nextMenus) {
+        setAllowedMenus(nextMenus);
+      }
+    },
+    [],
+  );
+
   function toggleCollapsed() {
     writeSidebarCollapsed(!collapsed);
   }
@@ -186,7 +196,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
   );
 
   return (
-    <SessionProvider value={{ user, allowedMenus, ...flags, signOut }}>
+    <SessionProvider value={{ user, allowedMenus, ...flags, signOut, updateUser }}>
       <LanguageProvider initial={isLanguage(user.language) ? user.language : 'en'}>
       <TooltipProvider>
         <div

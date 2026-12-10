@@ -34,6 +34,7 @@ import type {
   RuleVersionDto,
   Severity,
   TenantDto,
+  UpdateMyPreferencesRequest,
   UserDto,
 } from '@synaprule/shared';
 import { apiClient, apiUpload, type MeResponse } from '../api-client';
@@ -79,6 +80,8 @@ export const usersApi = {
       .patch<{ user: UserDto }, UpdateUserRequest>(`${V1}/users/${userId}`, body)
       .then((r) => r.user),
   listTeams: () => apiClient.get<{ items: TeamDto[] }>(`${V1}/teams`).then((r) => r.items),
+  updateMe: (body: UpdateMyPreferencesRequest) =>
+    apiClient.patch<MeResponse, UpdateMyPreferencesRequest>(`${V1}/me`, body),
   updateLanguage: (language: Language) =>
     apiClient.patch<MeResponse, { language: Language }>(`${V1}/me`, { language }),
 };

@@ -2,6 +2,13 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.27-editable-settings-profile] - 2026-12-09
+### Added
+- **Editable Profile Settings (`packages/shared`, `apps/api`, `apps/web`)**:
+  - Extended `UpdateMyPreferencesRequestSchema` in [`packages/shared/src/schemas/auth.ts`](packages/shared/src/schemas/auth.ts) and `PATCH /api/v1/me` in [`tenancy-identity`](apps/api/src/modules/tenancy-identity/repository.ts) to update `fullName`, `email` (normalized lowercase with `409 EMAIL_EXISTS` duplicate guard), and `language` for any signed-in user while keeping `role` and workspace (`tenantSlug`) locked for RBAC and tenant isolation.
+  - Added `updateUser` to [`SessionContext`](apps/web/src/components/shell/session-context.tsx) / [`DashboardShell`](apps/web/src/components/shell/dashboard-shell.tsx), `usersApi.updateMe` to [`endpoints.ts`](apps/web/src/lib/api/endpoints.ts), and converted the Profile panel in [`/settings`](apps/web/src/app/(dashboard)/settings/page.tsx) into a validated editable form with live header/sidebar sync.
+  - Added Supertest unit assertions for `PATCH /api/v1/me` profile updates and duplicate-email conflict checks in [`apps/api/tests/unit/full-api-endpoints.test.ts`](apps/api/tests/unit/full-api-endpoints.test.ts).
+
 ## [0.1.26-policy-document-delete] - 2026-12-08
 ### Added
 - **Policy Document Deletion (`apps/api`, `apps/web`)**:

@@ -35,9 +35,11 @@ import {
   type CreateTenantWithAdminResult,
   type CreateUserRepoInput,
   type TenancyIdentityRepository,
+  type UpdateMyProfileInput,
   type UpdateUserRepoInput,
   type UpdateUserRepoResult,
 } from '../../src/modules/tenancy-identity/index.js';
+import { ConflictError } from '../../src/shared/errors/app-error.js';
 import { DomainEventBus } from '../../src/shared/events/bus.js';
 
 const JWT_SECRET = 'full-api-endpoints-test-secret-32chars';
@@ -294,9 +296,30 @@ class InMemoryTenancyRepo implements TenancyIdentityRepository {
     userId: string,
     language: Language,
   ): Promise<AuthUserDto | null> {
+    return this.updateMyProfile(tenantId, userId, { language });
+  }
+
+  public async updateMyProfile(
+    tenantId: string,
+    userId: string,
+    input: UpdateMyProfileInput,
+  ): Promise<AuthUserDto | null> {
     const user = this.users.find((u) => u.tenantId === tenantId && u.id === userId);
     if (!user) return null;
-    user.language = language;
+    if (input.email !== undefined) {
+      const normalizedEmail = input.email.toLowerCase();
+      const collision = this.users.some((u) => u.id !== userId && u.email === normalizedEmail);
+      if (collision) {
+        throw new ConflictError(
+          'An account with this email already exists',
+          undefined,
+          'EMAIL_EXISTS',
+        );
+      }
+      user.email = normalizedEmail;
+    }
+    if (input.fullName !== undefined) user.fullName = input.fullName;
+    if (input.language !== undefined) user.language = input.language;
     const tenant = this.tenants.find((t) => t.id === tenantId)!;
     return {
       id: user.id,
@@ -535,7 +558,34 @@ describe('Core backend API endpoints (users, admin/users, me, teams, governance,
       ]),
     );
 
-    // G-14: PATCH /api/v1/me persists language
+    // G-14: PATCH /api/v1/me persists fullName, email, and language (and blocks duplicate email / empty payload)
+    const emptyMeRes = await request(app).patch('/api/v1/me').set('Cookie', adminCookie).send({});
+    expect(emptyMeRes.status).toBe(400);
+
+    const dupEmailRes = await request(app)
+      .patch('/api/v1/me')
+      .set('Cookie', superCookie)
+      .send({ email: 'admin@demobank.synaprule.local' });
+    expect(dupEmailRes.status).toBe(409);
+    expect(dupEmailRes.body.error.code).toBe('EMAIL_EXISTS');
+
+    const superProfileRes = await request(app)
+      .patch('/api/v1/me')
+      .set('Cookie', superCookie)
+      .send({
+        fullName: 'Hamza Super Admin',
+        email: 'Hamza.Super@platform.synaprule.local',
+        language: Language.ROMAN_URDU,
+      });
+    expect(superProfileRes.status).toBe(200);
+    expect(superProfileRes.body.user).toMatchObject({
+      fullName: 'Hamza Super Admin',
+      email: 'hamza.super@platform.synaprule.local',
+      language: Language.ROMAN_URDU,
+      role: RoleName.PLATFORM_SUPER_ADMIN,
+      tenantSlug: 'platform',
+    });
+
     const prefRes = await request(app)
       .patch('/api/v1/me')
       .set('Cookie', adminCookie)

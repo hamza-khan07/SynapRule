@@ -261,7 +261,7 @@ export class TenancyIdentityController {
         throw new UnauthorizedError('Authentication required');
       }
       const body = req.body as UpdateMyPreferencesRequest;
-      const user = await this.options.service.updateMyLanguage(req.auth.user, body.language);
+      const user = await this.options.service.updateMyProfile(req.auth.user, body);
       res.status(200).json({
         user,
         allowedMenus: getAllowedMenusForRole(user.role),

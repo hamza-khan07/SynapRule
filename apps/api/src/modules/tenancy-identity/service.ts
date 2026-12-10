@@ -13,6 +13,7 @@ import {
   type DomainEventBusPort,
   type TeamDto,
   type TenantDto,
+  type UpdateMyPreferencesRequest,
   type UpdateUserRequest,
   type UserDto,
 } from '@synaprule/shared';
@@ -432,15 +433,38 @@ export class TenancyIdentityService {
     return result.updated;
   }
 
+  public async updateMyProfile(
+    actor: AuthUserDto,
+    input: UpdateMyPreferencesRequest,
+  ): Promise<AuthUserDto> {
+    if (this.deps.repository.updateMyProfile) {
+      const updated = await this.deps.repository.updateMyProfile(actor.tenantId, actor.id, input);
+      if (!updated) {
+        throw new NotFoundError('User not found');
+      }
+      return updated;
+    }
+    if (
+      this.deps.repository.updateUserLanguage &&
+      input.language !== undefined &&
+      input.fullName === undefined &&
+      input.email === undefined
+    ) {
+      const updated = await this.deps.repository.updateUserLanguage(
+        actor.tenantId,
+        actor.id,
+        input.language,
+      );
+      if (!updated) {
+        throw new NotFoundError('User not found');
+      }
+      return updated;
+    }
+    throw new Error('User profile updates are not supported by repository');
+  }
+
   public async updateMyLanguage(actor: AuthUserDto, language: Language): Promise<AuthUserDto> {
-    if (!this.deps.repository.updateUserLanguage) {
-      throw new Error('User preference updates are not supported by repository');
-    }
-    const updated = await this.deps.repository.updateUserLanguage(actor.tenantId, actor.id, language);
-    if (!updated) {
-      throw new NotFoundError('User not found');
-    }
-    return updated;
+    return this.updateMyProfile(actor, { language });
   }
 
   public async createTenant(
