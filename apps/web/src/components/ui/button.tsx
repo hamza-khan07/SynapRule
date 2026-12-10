@@ -13,14 +13,13 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  default:
-    'bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_1px_2px_rgb(15_27_45/0.12)] hover:bg-primary/90 active:bg-primary/95',
+  default: 'btn-primary text-primary-foreground',
   secondary: 'bg-secondary text-secondary-foreground hover:bg-accent',
   outline:
-    'border border-input bg-card text-foreground shadow-panel hover:bg-muted hover:border-[hsl(var(--input))]',
+    'border border-border bg-card text-foreground shadow-panel hover:border-input hover:bg-subtle',
   ghost: 'text-muted-foreground hover:bg-accent hover:text-foreground',
   destructive:
-    'bg-destructive text-destructive-foreground shadow-[0_1px_2px_rgb(15_27_45/0.12)] hover:bg-destructive/90',
+    'bg-destructive text-destructive-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_1px_2px_rgb(0_0_0/0.15)] hover:brightness-110',
   link: 'text-primary underline-offset-4 hover:underline px-0 min-h-0 h-auto',
 };
 
@@ -33,7 +32,7 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
 };
 
 const BASE_CLASSES =
-  'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-[background-color,border-color,color,box-shadow] duration-150 disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0';
+  'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium transition-[background-color,border-color,color,box-shadow,filter,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0';
 
 /** Button styling for non-button elements (e.g. Next.js `<Link>`). */
 export function buttonVariants({

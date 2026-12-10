@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input, Select } from '@/components/ui/input';
 import { Switch } from '@/components/ui/primitives';
+import { ThemeSegmented } from '@/components/shell/theme-switcher';
 import { toast } from '@/components/ui/toaster';
 import { describeApiError, getApiBaseUrl } from '@/lib/api-client';
 import { usersApi } from '@/lib/api/endpoints';
@@ -216,7 +217,14 @@ export default function SettingsPage() {
         </Panel>
 
         <Panel title={<span className="flex items-center gap-2"><PanelLeftClose className="h-4 w-4 text-muted-foreground" aria-hidden="true" />{t('settings.interface')}</span>} description={t('settings.interfaceDesc')} bodyClassName="px-5 pb-5">
-          <div className="flex items-start justify-between gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b pb-4">
+            <div>
+              <p className="text-[13px] font-medium">{t('settings.appearance')}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{t('settings.appearanceHint')}</p>
+            </div>
+            <ThemeSegmented />
+          </div>
+          <div className="mt-4 flex items-start justify-between gap-4">
             <div>
               <p id="pref-sidebar" className="text-[13px] font-medium">{t('settings.collapseSidebar')}</p>
               <p id="pref-sidebar-hint" className="mt-0.5 text-xs text-muted-foreground">
@@ -269,7 +277,7 @@ function SecurityFact({
 }) {
   return (
     <li className="flex gap-3">
-      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
         <Icon className="h-3.5 w-3.5" aria-hidden="true" />
       </span>
       <div>

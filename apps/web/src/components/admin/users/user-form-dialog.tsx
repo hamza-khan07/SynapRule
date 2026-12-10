@@ -253,7 +253,7 @@ export function UserFormDialog({
                       onClick={() => setRole(r)}
                       className={cn(
                         'flex flex-col items-start gap-0.5 rounded-lg border px-3.5 py-2.5 text-left transition-[border-color,box-shadow,background-color]',
-                        selected ? 'border-primary bg-info-soft/60 shadow-[0_0_0_1px_hsl(var(--primary))]' : 'hover:border-[hsl(220_14%_78%)] hover:bg-muted/40',
+                        selected ? 'border-primary bg-info-soft/60 shadow-[0_0_0_1px_hsl(var(--primary))]' : 'hover:border-muted-foreground/40 hover:bg-subtle',
                       )}
                     >
                       <span className="text-[13px] font-medium">{ROLE_LABELS[r]}</span>

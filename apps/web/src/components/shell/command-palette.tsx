@@ -77,7 +77,7 @@ export function CommandPalette({
       <DialogPrimitive.Portal>
         <DialogOverlay />
         <DialogPrimitive.Content
-          className="fixed left-1/2 top-[14vh] z-50 w-[calc(100vw-2rem)] max-w-[560px] -translate-x-1/2 overflow-hidden rounded-xl border bg-card shadow-overlay focus:outline-none data-[state=open]:animate-pop-in"
+          className="fixed left-1/2 top-[14vh] z-50 w-[calc(100vw-2rem)] max-w-[560px] -translate-x-1/2 overflow-hidden rounded-2xl border bg-popover shadow-overlay focus:outline-none data-[state=open]:animate-pop-in"
           aria-describedby={undefined}
         >
           <DialogPrimitive.Title className="visually-hidden">Search SynapRule</DialogPrimitive.Title>
@@ -103,7 +103,7 @@ export function CommandPalette({
               Esc
             </kbd>
           </div>
-          <div id={listId} role="listbox" aria-label="Results" className="max-h-[340px] overflow-y-auto p-1.5">
+          <div id={listId} role="listbox" aria-label="Results" className="scroll-thin max-h-[340px] overflow-y-auto p-1.5">
             {filtered.length === 0 ? (
               <p className="px-3 py-8 text-center text-[13px] text-muted-foreground">
                 {lang ? lang.t('shell.noMatches', { query }) : `No pages or actions match “${query}”.`}
@@ -139,7 +139,7 @@ export function CommandPalette({
                           <span className="flex-1">
                             <span className="font-medium">{item.label}</span>
                             {item.hint ? (
-                              <span className="ml-2 text-muted-foreground">{item.hint}</span>
+                              <span className="ms-2 text-muted-foreground">{item.hint}</span>
                             ) : null}
                           </span>
                           {selected ? (

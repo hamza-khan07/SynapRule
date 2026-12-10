@@ -16,7 +16,7 @@ export const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      'fixed inset-0 z-50 bg-[hsl(215_50%_12%/0.32)] backdrop-blur-[2px] data-[state=open]:animate-fade-in',
+      'fixed inset-0 z-50 bg-[hsl(var(--overlay)/0.45)] backdrop-blur-[3px] data-[state=open]:animate-fade-in',
       className,
     )}
     {...props}
@@ -46,7 +46,7 @@ export const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border bg-card shadow-overlay focus:outline-none data-[state=open]:animate-scale-in',
+        'fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border bg-popover shadow-overlay focus:outline-none data-[state=open]:animate-scale-in',
         SIZES[size],
         className,
       )}
@@ -55,7 +55,7 @@ export const DialogContent = React.forwardRef<
       {children}
       {hideClose ? null : (
         <DialogPrimitive.Close
-          className="absolute right-3 top-3 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          className="absolute end-3 top-3 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           aria-label="Close dialog"
         >
           <X className="h-4 w-4" aria-hidden="true" />
@@ -67,7 +67,7 @@ export const DialogContent = React.forwardRef<
 DialogContent.displayName = 'DialogContent';
 
 export function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('flex flex-col gap-1 px-6 pb-2 pt-5 pr-12', className)} {...props} />;
+  return <div className={cn('flex flex-col gap-1 px-6 pb-2 pt-5 pe-12', className)} {...props} />;
 }
 
 export function DialogBody({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
@@ -78,7 +78,7 @@ export function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLD
   return (
     <div
       className={cn(
-        'flex flex-col-reverse gap-2 border-t bg-muted/40 px-6 py-3.5 sm:flex-row sm:justify-end',
+        'flex flex-col-reverse gap-2 border-t bg-subtle px-6 py-3.5 sm:flex-row sm:justify-end',
         className,
       )}
       {...props}

@@ -302,7 +302,7 @@ export default function AdminUsersPage() {
                 {filtered.map((u) => {
                   const isMe = u.id === me.id;
                   return (
-                    <TableRow key={u.id} className="hover:bg-[hsl(220_20%_97.5%)]">
+                    <TableRow key={u.id} className="hover:bg-accent/50">
                       <TableCell>
                         <div className="flex items-center gap-3">
                           <Avatar name={u.fullName} size="lg" />

@@ -9,10 +9,10 @@ export interface AlertProps extends React.HTMLAttributes<HTMLDivElement> {
 
 const ALERT_CLASSES: Record<AlertVariant, string> = {
   default: 'border-border bg-card text-foreground',
-  destructive: 'border-danger/25 bg-danger-soft text-[hsl(0_60%_30%)] [&_svg]:text-danger',
-  warning: 'border-warning/25 bg-warning-soft text-[hsl(30_70%_22%)] [&_svg]:text-warning',
-  info: 'border-info/20 bg-info-soft text-[hsl(230_50%_28%)] [&_svg]:text-info',
-  success: 'border-success/20 bg-success-soft text-[hsl(152_55%_20%)] [&_svg]:text-success',
+  destructive: 'border-danger/25 bg-danger-soft text-foreground [&_svg]:text-danger',
+  warning: 'border-warning/25 bg-warning-soft text-foreground [&_svg]:text-warning',
+  info: 'border-info/20 bg-info-soft text-foreground [&_svg]:text-info',
+  success: 'border-success/20 bg-success-soft text-foreground [&_svg]:text-success',
 };
 
 export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
@@ -20,7 +20,7 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
     <div
       ref={ref}
       className={cn(
-        'relative flex w-full items-start gap-3 rounded-lg border px-4 py-3 text-[13px] leading-5',
+        'relative flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-[13px] leading-5',
         ALERT_CLASSES[variant],
         className,
       )}

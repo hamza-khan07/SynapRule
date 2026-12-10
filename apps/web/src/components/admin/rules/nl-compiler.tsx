@@ -169,7 +169,7 @@ export function NlCompiler({
                 ))}
               </p>
             ) : null}
-            <div className="rounded-lg border bg-[hsl(220_25%_98.5%)] px-3.5 py-3">
+            <div className="rounded-lg border bg-subtle px-3.5 py-3">
               <JsonView value={result.logic} className="max-h-64" />
             </div>
           </div>

@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { ShieldCheck } from 'lucide-react';
+import { LogoMark } from '@/components/shell/logo';
 import { apiClient } from '@/lib/api-client';
 import { getDefaultRouteForRole } from '@/lib/navigation';
 
@@ -30,7 +30,7 @@ export default function HomePage() {
   return (
     <main className="flex min-h-dvh items-center justify-center p-6">
       <div className="flex items-center gap-3 text-sm text-muted-foreground" role="status">
-        <ShieldCheck className="h-5 w-5 animate-pulse text-primary" aria-hidden="true" />
+        <LogoMark size="sm" className="animate-pulse" />
         <span>Loading your workspace…</span>
       </div>
     </main>

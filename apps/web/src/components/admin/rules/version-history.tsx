@@ -191,7 +191,7 @@ export function VersionHistory({
                   </div>
                 </div>
                 {open ? (
-                  <div className="grid gap-3 border-t bg-[hsl(220_25%_98.5%)] px-4 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                  <div className="grid gap-3 border-t bg-subtle px-4 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                     <JsonView value={version.logic} className="max-h-72" />
                     <div className="space-y-2 text-[13px]">
                       <p className="text-xs font-medium text-muted-foreground">Agent message</p>
@@ -317,8 +317,8 @@ function CompareDialog({
                     key={i}
                     className={cn(
                       'flex px-4',
-                      line.kind === 'add' && 'bg-success-soft text-[hsl(152_55%_22%)]',
-                      line.kind === 'del' && 'bg-danger-soft text-[hsl(0_60%_32%)]',
+                      line.kind === 'add' && 'bg-success-soft text-success',
+                      line.kind === 'del' && 'bg-danger-soft text-danger',
                     )}
                   >
                     <span className="w-5 shrink-0 select-none text-muted-foreground" aria-hidden="true">

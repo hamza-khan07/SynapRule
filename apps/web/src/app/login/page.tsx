@@ -2,12 +2,13 @@
 
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, Eye, EyeOff, LockKeyhole, ShieldCheck } from 'lucide-react';
+import { AlertCircle, BookOpenCheck, Eye, EyeOff, Languages, LockKeyhole, ShieldCheck, Workflow } from 'lucide-react';
 import { Language, LoginRequestSchema } from '@synaprule/shared';
 import { LanguageSwitcher } from '@/components/shell/language-switcher';
+import { BrandLockup, SynapseField } from '@/components/shell/logo';
+import { ThemeSwitcher } from '@/components/shell/theme-switcher';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ApiClientError, apiClient } from '@/lib/api-client';
@@ -127,35 +128,65 @@ function LoginFormView() {
   const hasCredentialError = errorState?.kind === 'invalid';
 
   return (
-    <main
-      lang={htmlLang}
-      dir={dir}
-      className="relative flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-10"
-    >
-      <div className="fixed end-4 top-4 z-10">
-        <LanguageSwitcher persistToApi={false} />
-      </div>
-      <div className="w-full max-w-md space-y-6">
-        <div className="flex flex-col items-center text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-            <ShieldCheck className="h-6 w-6" aria-hidden="true" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            {t('login.title')}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t('login.subtitle')}
-          </p>
+    <main lang={htmlLang} dir={dir} className="relative grid min-h-dvh bg-background lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+      {/* Brand panel — always deep navy, in both themes. */}
+      <aside className="relative hidden overflow-hidden bg-[hsl(231_42%_7%)] text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
+        <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(70%_60%_at_10%_0%,rgb(99_102_241/0.35),transparent_60%),radial-gradient(60%_60%_at_100%_100%,rgb(139_92_246/0.30),transparent_65%)]" />
+        <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(rgb(255_255_255/0.035)_1px,transparent_1px),linear-gradient(90deg,rgb(255_255_255/0.035)_1px,transparent_1px)] bg-[size:44px_44px] [mask-image:radial-gradient(80%_70%_at_30%_40%,black,transparent)]" />
+        <SynapseField className="dark pointer-events-none absolute inset-x-0 bottom-0 h-[55%] w-full opacity-90" />
+
+        <div className="dark relative">
+          <BrandLockup size="lg" sub={<span className="text-white/60">Compliance coaching</span>} />
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('login.cardTitle')}</CardTitle>
-            <CardDescription>
-              {t('login.cardDesc')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+        <div className="relative max-w-md">
+          <h2 className="text-[34px] font-semibold leading-[1.15] tracking-[-0.03em]">
+            Every task, checked against your policy before it ships.
+          </h2>
+          <p className="mt-4 text-[15px] leading-6 text-white/65">
+            SynapRule turns your SOPs into rules, coaches each task before it is submitted, and cites the clause behind every flag.
+          </p>
+          <ul className="mt-8 space-y-3 text-sm text-white/80">
+            {[
+              { icon: BookOpenCheck, text: 'Answers cite the exact policy clause' },
+              { icon: Workflow, text: 'Rules a reviewer can read, version and roll back' },
+              { icon: Languages, text: 'English, Urdu and Roman Urdu' },
+            ].map(({ icon: Icon, text }) => (
+              <li key={text} className="flex items-center gap-3">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/15">
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+                {text}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <p className="relative text-xs text-white/45">AI suggests. People decide. Every decision is recorded.</p>
+      </aside>
+
+      <div className="relative flex flex-col items-center justify-center px-4 py-16 sm:px-8">
+        <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(60%_40%_at_50%_0%,hsl(var(--brand)/0.08),transparent_70%)] lg:hidden" />
+        <div className="absolute end-4 top-4 z-10 flex items-center gap-1">
+          <ThemeSwitcher />
+          <LanguageSwitcher persistToApi={false} />
+        </div>
+
+        <div className="relative w-full max-w-[400px]">
+          <div className="mb-8 lg:hidden">
+            <BrandLockup size="lg" />
+          </div>
+          <div className="mb-7">
+            <h1 className="text-[26px] font-semibold leading-8 tracking-[-0.025em] text-foreground">{t('login.title')}</h1>
+            <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{t('login.subtitle')}</p>
+          </div>
+
+          <div className="rounded-2xl border bg-card p-6 shadow-raised sm:p-7">
+            <div className="mb-5">
+              <h2 className="text-[15px] font-semibold">{t('login.cardTitle')}</h2>
+              <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">{t('login.cardDesc')}</p>
+            </div>
+
             {errorState ? (
               <div
                 ref={alertRef}
@@ -198,6 +229,7 @@ function LoginFormView() {
                     setEmail(e.target.value);
                     clearErrorsOnEdit();
                   }}
+                  className="h-10"
                 />
               </div>
 
@@ -218,7 +250,7 @@ function LoginFormView() {
                       setPassword(e.target.value);
                       clearErrorsOnEdit();
                     }}
-                    className="pe-10"
+                    className="h-10 pe-10"
                   />
                   <Button
                     type="button"
@@ -227,7 +259,7 @@ function LoginFormView() {
                     aria-pressed={showPassword}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute end-0.5 h-8 w-8 text-muted-foreground hover:text-foreground"
+                    className="absolute end-1 h-8 w-8 text-muted-foreground hover:text-foreground"
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -238,12 +270,17 @@ function LoginFormView() {
                 </div>
               </div>
 
-              <Button type="submit" disabled={submitting} className="w-full" size="lg">
+              <Button type="submit" loading={submitting} className="w-full" size="lg">
                 {submitting ? t('login.submitting') : t('login.submit')}
               </Button>
             </form>
-          </CardContent>
-        </Card>
+          </div>
+
+          <p className="mt-6 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            Accounts lock for 15 minutes after 5 failed attempts.
+          </p>
+        </div>
       </div>
     </main>
   );

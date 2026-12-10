@@ -15,7 +15,7 @@ import {
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
-import type { ShellNavKey } from '@/lib/navigation';
+import { NAV_ITEMS_BY_KEY, OVERVIEW_HREF, SETTINGS_HREF, type ShellNavKey } from '@/lib/navigation';
 
 export const SHELL_ICONS: Record<ShellNavKey, LucideIcon> = {
   overview: LayoutDashboard,
@@ -33,6 +33,41 @@ export const SHELL_ICONS: Record<ShellNavKey, LucideIcon> = {
   'audit-console': Activity,
   'developer-portal': Code2,
 };
+
+/**
+ * Module identity hue (HSL hue degrees), kept inside the indigo–violet–blue family so modules
+ * are distinguishable without competing with status colours.
+ */
+export const MODULE_HUES: Record<ShellNavKey, number> = {
+  overview: 243,
+  tenants: 217,
+  'users-roles': 262,
+  'policy-packs': 232,
+  'rules-studio': 278,
+  'ai-governance': 199,
+  settings: 228,
+  'agent-home': 243,
+  'task-check': 208,
+  'ask-policy': 266,
+  'reviewer-queue': 290,
+  analytics: 212,
+  'audit-console': 252,
+  'developer-portal': 222,
+};
+
+/** Finds the module (nav key) that owns a pathname, using the longest matching href. */
+export function moduleForPath(pathname: string): ShellNavKey | null {
+  const entries: Array<{ key: string; href: string }> = [
+    ...(Object.values(NAV_ITEMS_BY_KEY) as Array<{ key: string; href: string }>),
+    { key: 'overview', href: OVERVIEW_HREF },
+    { key: 'settings', href: SETTINGS_HREF },
+  ];
+  const match = entries
+    .filter((item) => item.key in SHELL_ICONS)
+    .sort((a, b) => b.href.length - a.href.length)
+    .find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
+  return (match?.key as ShellNavKey | undefined) ?? null;
+}
 
 /** Breadcrumb labels for path segments that are not top-level nav items. */
 export const SEGMENT_LABELS: Record<string, string> = {

@@ -24,8 +24,8 @@ import { cn } from '@/lib/utils';
 const MAX_DEPTH = 4;
 
 const RAIL: Record<Combinator, { color: string; pill: string; label: string }> = {
-  and: { color: 'hsl(230 63% 50% / 0.45)', pill: 'border-primary/25 bg-info-soft text-primary', label: 'AND' },
-  or: { color: 'hsl(32 90% 45% / 0.5)', pill: 'border-warning/30 bg-warning-soft text-warning', label: 'OR' },
+  and: { color: 'hsl(var(--primary) / 0.45)', pill: 'border-primary/25 bg-info-soft text-primary', label: 'AND' },
+  or: { color: 'hsl(var(--warning) / 0.5)', pill: 'border-warning/30 bg-warning-soft text-warning', label: 'OR' },
 };
 
 export interface LogicBuilderProps {
@@ -80,7 +80,7 @@ function GroupEditor({ group, depth, ctx }: { group: GroupNode; depth: number; c
     <div
       className={cn(
         'rounded-xl border bg-card',
-        isRoot ? 'shadow-panel' : 'bg-[hsl(220_20%_98.5%)]',
+        isRoot ? 'shadow-panel' : 'bg-subtle',
         issue && 'border-danger/40',
       )}
     >

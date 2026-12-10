@@ -88,7 +88,7 @@ export function ClausePicker({
             aria-invalid={invalid || undefined}
             aria-describedby={describedBy}
             className={cn(
-              'flex h-9 w-full items-center gap-2 rounded-md border border-input bg-card px-3 text-left text-sm shadow-panel transition-colors hover:border-[hsl(220_14%_76%)] disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-60',
+              'flex h-9 w-full items-center gap-2 rounded-md border border-input bg-card px-3 text-left text-sm shadow-panel transition-colors hover:border-muted-foreground/40 disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-60',
               invalid && 'border-danger',
             )}
           >
@@ -151,7 +151,7 @@ export function ClausePicker({
                           <span
                             className={cn(
                               'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border',
-                              selected ? 'border-primary bg-primary text-white' : 'border-input bg-card',
+                              selected ? 'border-primary-solid bg-primary-solid text-white' : 'border-input bg-card',
                             )}
                             aria-hidden="true"
                           >
