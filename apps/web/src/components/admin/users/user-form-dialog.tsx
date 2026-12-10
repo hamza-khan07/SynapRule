@@ -5,6 +5,7 @@ import { Check, Minus } from 'lucide-react';
 import {
   CreateUserRequestSchema,
   Language,
+  PASSWORD_REQUIREMENTS_HINT,
   RoleName,
   type Language as LanguageT,
   type RoleName as RoleNameT,
@@ -140,8 +141,6 @@ export function UserFormDialog({
       { fullName, email, password, role, language, tenantId: chosenTenant?.id },
       {
         fullName: 'Enter a name of 2–120 characters.',
-        email: 'Enter a valid email address.',
-        password: 'Use 8–128 characters.',
       },
     );
     const extra: FieldErrors<FormKey> = {};
@@ -225,7 +224,14 @@ export function UserFormDialog({
                 </Field>
               )}
               {editing ? null : (
-                <Field id={fid('password')} label="Temporary password" error={errors.password} hint="8–128 characters." required className="sm:col-span-2">
+                <Field
+                  id={fid('password')}
+                  label="Temporary password"
+                  error={errors.password}
+                  hint={PASSWORD_REQUIREMENTS_HINT}
+                  required
+                  className="sm:col-span-2"
+                >
                   {(p) => (
                     <Input {...p} className="font-mono text-[13px]" value={password} autoComplete="new-password" onChange={(e) => { setPassword(e.target.value); clear('password'); }} />
                   )}

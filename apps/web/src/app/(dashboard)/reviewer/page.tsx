@@ -35,6 +35,7 @@ import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHea
 import { Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { toast } from '@/components/ui/toaster';
 import { formatDateTime, formatPercent, formatRelative } from '@/lib/format';
+import { useLanguage } from '@/lib/i18n';
 import { SEVERITY_META } from '@/lib/status';
 import { useResource } from '@/lib/use-resource';
 import { cn } from '@/lib/utils';
@@ -93,6 +94,7 @@ export interface SignedVerdictResponse {
 
 export default function ReviewerQueuePage() {
   const { user } = useSession();
+  const { t } = useLanguage();
   const canDecide = user.role === 'COMPLIANCE_OFFICER' || user.role === 'TENANT_ADMIN';
   const cases = useResource<EscalationCaseDto[]>(async () => [], []);
   const [filter, setFilter] = React.useState<QueueFilter>('open');
@@ -127,18 +129,18 @@ export default function ReviewerQueuePage() {
   return (
     <section aria-labelledby="page-heading" className="space-y-6">
       <PageHeader
-        title="Reviewer Queue"
+        title={t('reviewer.title')}
         meta={
           <DataSourcePill
             source="preview"
             detail="M7 Human Oversight backend has been removed; dashboard UI is preserved."
           />
         }
-        description="Overrides of high and critical flags, and checks the AI abstained on, wait here for a signed human verdict. The AI never decides."
+        description={t('reviewer.desc')}
         actions={
           <Button variant="outline" onClick={() => void cases.reload()} loading={cases.loading && !cases.initialLoading}>
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            Refresh
+            {t('common.refresh')}
           </Button>
         }
       />
@@ -187,8 +189,8 @@ export default function ReviewerQueuePage() {
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={ShieldCheck}
-            title={filter === 'open' ? 'Oversight backend disabled' : 'No cases match these filters'}
-            description={filter === 'open' ? 'M7 Human Oversight backend module has been removed; live escalation cases are unavailable.' : 'Try another status or severity.'}
+            title={filter === 'open' ? t('reviewer.emptyTitle') : 'No cases match these filters'}
+            description={filter === 'open' ? t('reviewer.emptyDesc') : 'Try another status or severity.'}
           />
         ) : (
           <TableContainer>

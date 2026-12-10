@@ -84,7 +84,7 @@
   .logic-rail::before {
     content: '';
     position: absolute;
-    left: 0.9rem;
+    inset-inline-start: 0.9rem;
     top: 0;
     bottom: 1.25rem;
     width: 2px;

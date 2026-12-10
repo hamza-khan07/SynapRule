@@ -28,30 +28,28 @@ import { Skeleton } from '@/components/ui/primitives';
 import { describeApiError } from '@/lib/api-client';
 import { analyticsApi, policiesApi, rulesApi, tenantsApi } from '@/lib/api/endpoints';
 import { formatDate, formatNumber, formatRelative, humanizeEnum } from '@/lib/format';
+import { useLanguage } from '@/lib/i18n';
 import { tenantDisplayStatus } from '@/lib/status';
 import { useResource } from '@/lib/use-resource';
 import { cn } from '@/lib/utils';
 
-function greeting(): string {
+function greetingKey(): 'overview.greeting.morning' | 'overview.greeting.afternoon' | 'overview.greeting.evening' {
   const h = new Date().getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 18) return 'Good afternoon';
-  return 'Good evening';
+  if (h < 12) return 'overview.greeting.morning';
+  if (h < 18) return 'overview.greeting.afternoon';
+  return 'overview.greeting.evening';
 }
 
 export default function OverviewPage() {
   const { user, isSuperAdmin } = useSession();
+  const { t } = useLanguage();
   const firstName = user.fullName.split(' ')[0] ?? user.fullName;
 
   return (
     <section aria-labelledby="page-heading" className="space-y-6">
       <PageHeader
-        title={`${greeting()}, ${firstName}`}
-        description={
-          isSuperAdmin
-            ? 'Tenants, their status and the health of the platform.'
-            : 'Compliance adherence, what is being flagged, and the state of your rules and policies.'
-        }
+        title={t(greetingKey(), { name: firstName })}
+        description={isSuperAdmin ? t('overview.platformDesc') : t('overview.tenantDesc')}
       />
       {isSuperAdmin ? <PlatformOverview /> : <TenantOverview />}
     </section>
@@ -64,6 +62,7 @@ export default function OverviewPage() {
 
 function PlatformOverview() {
   const { user } = useSession();
+  const { t } = useLanguage();
   const tenants = useResource(() => tenantsApi.list(), []);
   const items = React.useMemo(() => (tenants.data ?? []).filter((t) => t.id !== user.tenantId), [tenants.data, user.tenantId]);
   const active = items.filter((t) => t.status === 'ACTIVE').length;
@@ -78,20 +77,20 @@ function PlatformOverview() {
         <StatStrip
           loading={tenants.initialLoading}
           items={[
-            { label: 'Customer tenants', icon: Building2, value: formatNumber(items.length), hint: 'Excludes the platform workspace' },
-            { label: 'Active', icon: CheckCircle2, value: formatNumber(active), tone: 'success' },
-            { label: 'Suspended', icon: PauseCircle, value: formatNumber(items.length - active), tone: items.length - active > 0 ? 'danger' : 'muted' },
-            { label: 'Sectors served', icon: Scale, value: formatNumber(sectors) },
+            { label: t('overview.customerTenants'), icon: Building2, value: formatNumber(items.length) },
+            { label: t('overview.active'), icon: CheckCircle2, value: formatNumber(active), tone: 'success' },
+            { label: t('overview.suspended'), icon: PauseCircle, value: formatNumber(items.length - active), tone: items.length - active > 0 ? 'danger' : 'muted' },
+            { label: t('overview.sectorsServed'), icon: Scale, value: formatNumber(sectors) },
           ]}
         />
       )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <Panel
-          title="Recently added tenants"
+          title={t('overview.recentTenants')}
           actions={
             <Link href="/super-admin/tenants" className="inline-flex items-center gap-0.5 text-[13px] font-medium text-primary hover:underline">
-              All tenants <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('overview.allTenants')} <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
             </Link>
           }
         >
@@ -104,7 +103,7 @@ function PlatformOverview() {
               description="Create the first customer organization to start onboarding its administrators."
               action={
                 <Link href="/super-admin/tenants?create=1" className={buttonVariants()}>
-                  <Plus className="h-4 w-4" aria-hidden="true" /> New tenant
+                  <Plus className="h-4 w-4" aria-hidden="true" /> {t('overview.newTenant')}
                 </Link>
               }
             />
@@ -136,9 +135,9 @@ function PlatformOverview() {
           <HealthPanel />
           <QuickActions
             actions={[
-              { href: '/super-admin/tenants?create=1', label: 'Create a tenant', icon: Building2 },
-              { href: '/admin/users', label: 'Review administrators', icon: UserPlus },
-              { href: '/admin/governance', label: 'Adjust AI governance', icon: Gauge },
+              { href: '/super-admin/tenants?create=1', label: t('shell.action.addTenant'), icon: Building2 },
+              { href: '/admin/users', label: t('nav.users-roles'), icon: UserPlus },
+              { href: '/admin/governance', label: t('nav.ai-governance'), icon: Gauge },
             ]}
           />
         </div>
@@ -152,6 +151,7 @@ function PlatformOverview() {
  * ------------------------------------------------------------------------- */
 
 function TenantOverview() {
+  const { t } = useLanguage();
   const rules = useResource(() => rulesApi.list(), []);
   const packs = useResource(() => policiesApi.listPacks(), []);
 
@@ -164,63 +164,61 @@ function TenantOverview() {
       <StatStrip
         items={[
           {
-            label: 'Adherence',
+            label: t('overview.adherence'),
             icon: ShieldCheck,
             value: '—',
             tone: 'muted',
-            hint: 'M9 Analytics backend disabled',
           },
-          { label: 'Checks run', icon: ListChecks, value: '—', tone: 'muted' },
+          { label: t('overview.checksRun'), icon: ListChecks, value: '—', tone: 'muted' },
           {
-            label: 'Flagged',
+            label: t('overview.flagged'),
             icon: OctagonAlert,
             value: '—',
             tone: 'muted',
           },
           {
-            label: 'Override ratio',
+            label: t('overview.overrideRatio'),
             icon: Activity,
             value: '—',
             tone: 'muted',
-            hint: 'M7/M9 backend disabled',
           },
         ]}
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <Panel
-          title="Most violated clauses"
-          description="Policy clauses cited most often by flagged checks."
+          title={t('overview.mostViolatedClauses')}
+          description={t('overview.mostViolatedClausesDesc')}
           bodyClassName="px-5 pb-5"
         >
           <EmptyState
             icon={CheckCircle2}
-            title="Analytics metrics disabled"
-            description="M9 Analytics & Risk backend has been removed. Active rules and policy packs remain live on the right."
+            title={t('overview.analyticsDisabledTitle')}
+            description={t('overview.analyticsDisabledDesc')}
           />
         </Panel>
 
         <div className="space-y-6">
-          <Panel title="Rules and policies" bodyClassName="px-5 pb-5">
+          <Panel title={t('overview.rulesAndPolicies')} bodyClassName="px-5 pb-5">
             {rules.initialLoading || packs.initialLoading ? (
               <Skeleton className="h-28 w-full" />
             ) : rules.error || packs.error ? (
               <p className="text-[13px] text-danger">{describeApiError(rules.error ?? packs.error)}</p>
             ) : (
               <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
-                <Figure label="Active rules" value={activeRules} href="/admin/rules" />
-                <Figure label="Drafts and inactive" value={draftRules} href="/admin/rules" />
-                <Figure label="Blocking rules" value={blockingRules} href="/admin/rules" />
-                <Figure label="Policy packs" value={(packs.data ?? []).length} href="/admin/policies" />
+                <Figure label={t('overview.activeRules')} value={activeRules} href="/admin/rules" />
+                <Figure label={t('overview.draftRules')} value={draftRules} href="/admin/rules" />
+                <Figure label={t('overview.blockingRules')} value={blockingRules} href="/admin/rules" />
+                <Figure label={t('overview.policyPacks')} value={(packs.data ?? []).length} href="/admin/policies" />
               </dl>
             )}
           </Panel>
           <QuickActions
             actions={[
-              { href: '/admin/policies?upload=1', label: 'Upload a policy document', icon: FileUp },
-              { href: '/admin/rules/new', label: 'Create a rule', icon: Workflow },
-              { href: '/admin/users', label: 'Manage users', icon: UserPlus },
-              { href: '/admin/governance', label: 'Adjust AI governance', icon: Gauge },
+              { href: '/admin/policies?upload=1', label: t('shell.action.uploadPolicy'), icon: FileUp },
+              { href: '/admin/rules/new', label: t('shell.action.createRule'), icon: Workflow },
+              { href: '/admin/users', label: t('nav.users-roles'), icon: UserPlus },
+              { href: '/admin/governance', label: t('nav.ai-governance'), icon: Gauge },
             ]}
           />
           <HealthPanel />
@@ -252,8 +250,9 @@ function QuickActions({
 }: {
   actions: Array<{ href: string; label: string; icon: React.ComponentType<{ className?: string }> }>;
 }) {
+  const { t } = useLanguage();
   return (
-    <Panel title="Quick actions">
+    <Panel title={t('overview.quickActions')}>
       <ul className="border-t">
         {actions.map(({ href, label, icon: Icon }) => (
           <li key={href} className="border-b last:border-b-0">
@@ -263,7 +262,7 @@ function QuickActions({
             >
               <Icon className="h-4 w-4 text-muted-foreground group-hover:text-primary" aria-hidden="true" />
               <span className="flex-1">{label}</span>
-              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5 rtl:rotate-180" aria-hidden="true" />
             </Link>
           </li>
         ))}
@@ -273,11 +272,12 @@ function QuickActions({
 }
 
 function HealthPanel() {
+  const { t } = useLanguage();
   const health = useResource(() => analyticsApi.health(), []);
   const ok = health.data?.status === 'ok' && health.data.database !== 'down';
   return (
     <Panel
-      title="Service health"
+      title={t('overview.serviceHealth')}
       actions={
         <Button
           variant="ghost"
@@ -304,15 +304,15 @@ function HealthPanel() {
             <dt className="text-muted-foreground">API</dt>
             <dd className={cn('flex items-center gap-1.5 font-medium', ok ? 'text-success' : 'text-warning')}>
               {ok ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> : <OctagonAlert className="h-3.5 w-3.5" aria-hidden="true" />}
-              {ok ? 'Operational' : humanizeEnum(health.data.status)}
+              {ok ? t('overview.operational') : humanizeEnum(health.data.status)}
             </dd>
           </div>
           <div className="flex items-center justify-between">
-            <dt className="text-muted-foreground">Database</dt>
+            <dt className="text-muted-foreground">{t('overview.database')}</dt>
             <dd className="font-medium">{humanizeEnum(health.data.database)}</dd>
           </div>
           <div className="flex items-center justify-between">
-            <dt className="text-muted-foreground">Checked</dt>
+            <dt className="text-muted-foreground">{t('overview.checked')}</dt>
             <dd className="text-muted-foreground">{formatRelative(health.data.timestamp)}</dd>
           </div>
         </dl>

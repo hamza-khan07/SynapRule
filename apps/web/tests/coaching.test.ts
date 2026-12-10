@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { RuleDto, RuleVersionDto } from '@synaprule/shared';
+import { StrongPasswordSchema, type RuleDto, type RuleVersionDto } from '@synaprule/shared';
+import { generateTemporaryPassword } from '../src/lib/form';
 import { isLanguage, translate } from '../src/lib/i18n';
 import { buildTaskTemplates, coerceFieldValue, inferFieldKinds, setPath } from '../src/lib/task-fields';
 
@@ -101,5 +102,25 @@ describe('translate', () => {
     expect(isLanguage('ur')).toBe(true);
     expect(isLanguage('roman_urdu')).toBe(true);
     expect(isLanguage('fr')).toBe(false);
+  });
+
+  it('translates shell, login, settings, overview, and admin headings in Urdu and Roman Urdu', () => {
+    expect(translate('ur', 'nav.overview')).toBe('جائزہ');
+    expect(translate('ur', 'nav.settings')).toBe('ترتیبات');
+    expect(translate('ur', 'login.submit')).toBe('سائن ان');
+    expect(translate('ur', 'settings.save')).toBe('تبدیلیاں محفوظ کریں');
+    expect(translate('ur', 'overview.greeting.morning', { name: 'زین' })).toBe('صبح بخیر، زین');
+
+    expect(translate('roman_urdu', 'nav.overview')).toBe('Jaiza');
+    expect(translate('roman_urdu', 'nav.policy-packs')).toBe('Policies');
+    expect(translate('roman_urdu', 'login.submit')).toBe('Sign in karein');
+    expect(translate('roman_urdu', 'settings.save')).toBe('Tabdeelian save karein');
+    expect(translate('roman_urdu', 'overview.greeting.morning', { name: 'Zain' })).toBe('Subah bakhair, Zain');
+  });
+
+  it('generates temporary passwords that always satisfy StrongPasswordSchema', () => {
+    for (let i = 0; i < 10; i += 1) {
+      expect(() => StrongPasswordSchema.parse(generateTemporaryPassword())).not.toThrow();
+    }
   });
 });

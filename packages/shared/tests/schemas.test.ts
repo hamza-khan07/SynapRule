@@ -4,6 +4,7 @@ import {
   AskPolicyRequestSchema,
   CreateRuleRequestSchema,
   CreateTenantRequestSchema,
+  CreateUserRequestSchema,
   Language,
   LoginRequestSchema,
   OverrideFlagRequestSchema,
@@ -11,6 +12,7 @@ import {
   SubmitCoachingCheckRequestSchema,
   SubmitVerdictRequestSchema,
   UpdateAiGovernanceSettingsRequestSchema,
+  UpdateMyPreferencesRequestSchema,
   VerdictDecision,
   VerifyLedgerQuerySchema,
   createPaginatedResponseSchema,
@@ -27,6 +29,46 @@ describe('shared Zod DTO schemas', () => {
     });
     expect(parsed.email).toBe('agent@bank.example.com');
     expect(() => LoginRequestSchema.parse({ email: 'not-an-email', password: 'x' })).toThrow();
+    expect(() => LoginRequestSchema.parse({ email: 'agent@domain', password: 'x' })).toThrow();
+    expect(() => LoginRequestSchema.parse({ email: 'agent..one@bank.com', password: 'x' })).toThrow();
+  });
+
+  it('enforces valid email and strong password rules (min 8, lowercase, number, special char) on registration', () => {
+    const okUser = CreateUserRequestSchema.parse({
+      email: 'new.user@demobank.synaprule.local',
+      fullName: 'New User',
+      password: 'valid1!user',
+      role: 'FRONTLINE_AGENT',
+    });
+    expect(okUser.email).toBe('new.user@demobank.synaprule.local');
+
+    // Invalid emails rejected
+    for (const badEmail of ['bad', 'user@domain', 'a@b.c', '.lead@bank.com', 'a..b@bank.com']) {
+      expect(() =>
+        CreateUserRequestSchema.parse({
+          email: badEmail,
+          fullName: 'New User',
+          password: 'Valid1!Password',
+          role: 'FRONTLINE_AGENT',
+        }),
+      ).toThrow();
+    }
+
+    // Weak passwords rejected: <8 chars, no lowercase, no number, no special char
+    for (const weakPwd of ['short1!', 'NOLOWER1!', 'NoNumber!', 'NoSpecial1', '        ']) {
+      expect(() =>
+        CreateUserRequestSchema.parse({
+          email: 'user@demobank.com',
+          fullName: 'New User',
+          password: weakPwd,
+          role: 'FRONTLINE_AGENT',
+        }),
+      ).toThrow();
+    }
+
+    expect(() =>
+      UpdateMyPreferencesRequestSchema.parse({ email: 'invalid@domain' }),
+    ).toThrow();
   });
 
   it('validates CreateTenantRequestSchema and enforces slug/domain constraints', () => {

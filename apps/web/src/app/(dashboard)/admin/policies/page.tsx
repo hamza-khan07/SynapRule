@@ -53,6 +53,7 @@ import { describeApiError } from '@/lib/api-client';
 import { policiesApi } from '@/lib/api/endpoints';
 import { consumeQueryFlag } from '@/lib/form';
 import { formatBytes, formatDate } from '@/lib/format';
+import { useLanguage } from '@/lib/i18n';
 import { documentDisplayStatus, isDocumentInFlight, type DisplayStatus } from '@/lib/status';
 
 type StatusFilter = 'all' | Extract<DisplayStatus, 'queued' | 'processing' | 'completed' | 'failed'>;
@@ -60,6 +61,7 @@ type DateFilter = 'all' | '7' | '30' | '90';
 
 export default function PoliciesPage() {
   const { isTenantAdmin } = useSession();
+  const { t } = useLanguage();
   const { packs, documents, jobs, upload, dismissJob, fileCache } = usePolicyLibrary();
 
   const [query, setQuery] = React.useState('');
@@ -172,15 +174,15 @@ export default function PoliciesPage() {
   return (
     <section aria-labelledby="page-heading" className="space-y-6">
       <PageHeader
-        title="Policies"
+        title={t('policies.title')}
         meta={<DataSourcePill source="live" />}
-        description="Upload SOPs and regulations, follow them through parsing and indexing, and inspect the clauses rules and coaching cite."
+        description={t('policies.desc')}
         actions={
           isTenantAdmin ? (
             <>
               <Button variant="outline" onClick={() => setPackDialogOpen(true)}>
                 <FolderPlus className="h-4 w-4" aria-hidden="true" />
-                New policy pack
+                {t('policies.newPack')}
               </Button>
               <Button
                 onClick={() => {

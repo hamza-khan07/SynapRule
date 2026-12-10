@@ -24,6 +24,7 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { describeApiError } from '@/lib/api-client';
 import { policiesApi, rulesApi } from '@/lib/api/endpoints';
 import { formatDateTime, formatRelative } from '@/lib/format';
+import { useLanguage } from '@/lib/i18n';
 import { SEVERITY_META, ruleStatus } from '@/lib/status';
 import { useResource } from '@/lib/use-resource';
 
@@ -32,6 +33,7 @@ type StatusFilter = 'all' | 'active' | 'draft' | 'archived';
 export default function RulesPage() {
   const router = useRouter();
   const { canAuthorRules } = useSession();
+  const { t } = useLanguage();
   const rules = useResource(() => rulesApi.list(), []);
   const packs = useResource(() => policiesApi.listPacks(), []);
 
@@ -75,14 +77,14 @@ export default function RulesPage() {
   return (
     <section aria-labelledby="page-heading" className="space-y-6">
       <PageHeader
-        title="Rules"
+        title={t('rules.title')}
         meta={<DataSourcePill source="live" />}
-        description="Deterministic compliance rules evaluated on every submission before any AI is involved. Each change creates a new, auditable version."
+        description={t('rules.desc')}
         actions={
           canAuthorRules ? (
             <Link href="/admin/rules/new" className={buttonVariants()}>
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Create new rule
+              {t('rules.new')}
             </Link>
           ) : undefined
         }
@@ -99,11 +101,11 @@ export default function RulesPage() {
       />
 
       <Panel
-        title="Rule library"
+        title={t('rules.library')}
         description={rules.data ? `${filtered.length} of ${items.length} shown` : undefined}
         toolbar={
           <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
-            <SearchInput value={query} onChange={setQuery} label="Search rules" placeholder="Search name, description or task" className="lg:w-72" />
+            <SearchInput value={query} onChange={setQuery} label="Search rules" placeholder={t('rules.searchPlaceholder')} className="lg:w-72" />
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:flex">
               <Select aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)} className="h-8 lg:w-36">
                 <option value="all">Any status</option>

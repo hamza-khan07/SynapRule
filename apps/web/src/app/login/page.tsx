@@ -3,12 +3,15 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, Eye, EyeOff, LockKeyhole, ShieldCheck } from 'lucide-react';
+import { Language, LoginRequestSchema } from '@synaprule/shared';
+import { LanguageSwitcher } from '@/components/shell/language-switcher';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ApiClientError, apiClient } from '@/lib/api-client';
+import { LanguageProvider, useLanguage } from '@/lib/i18n';
 import { getDefaultRouteForRole } from '@/lib/navigation';
 
 interface LoginErrorState {
@@ -58,7 +61,16 @@ function mapLoginError(error: unknown): LoginErrorState {
 }
 
 export default function LoginPage() {
+  return (
+    <LanguageProvider initial={Language.EN}>
+      <LoginFormView />
+    </LanguageProvider>
+  );
+}
+
+function LoginFormView() {
   const router = useRouter();
+  const { t, htmlLang, dir } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -75,10 +87,25 @@ export default function LoginPage() {
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorState(null);
+
+    const parsed = LoginRequestSchema.safeParse({ email: email.trim(), password });
+    if (!parsed.success) {
+      const emailIssue = parsed.error.issues.find((i) => i.path[0] === 'email');
+      setErrorState({
+        kind: 'generic',
+        title: t('login.invalidEmail'),
+        message: emailIssue?.message ?? t('login.invalidEmail'),
+      });
+      requestAnimationFrame(() => {
+        alertRef.current?.focus();
+      });
+      return;
+    }
+
     setSubmitting(true);
 
     try {
-      const result = await apiClient.auth.login({ email: email.trim(), password });
+      const result = await apiClient.auth.login(parsed.data);
       let targetRoute = getDefaultRouteForRole(result.user.role);
       try {
         const me = await apiClient.auth.me();
@@ -100,25 +127,32 @@ export default function LoginPage() {
   const hasCredentialError = errorState?.kind === 'invalid';
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-10">
+    <main
+      lang={htmlLang}
+      dir={dir}
+      className="relative flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-10"
+    >
+      <div className="fixed end-4 top-4 z-10">
+        <LanguageSwitcher persistToApi={false} />
+      </div>
       <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center">
           <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
             <ShieldCheck className="h-6 w-6" aria-hidden="true" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Sign in to SynapRule
+            {t('login.title')}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Enterprise Compliance & Policy-Adherence Platform
+            {t('login.subtitle')}
           </p>
         </div>
 
         <Card>
           <CardHeader>
-            <CardTitle>Workspace Authentication</CardTitle>
+            <CardTitle>{t('login.cardTitle')}</CardTitle>
             <CardDescription>
-              Use your organization credentials. Sessions remain active for 30 minutes of activity.
+              {t('login.cardDesc')}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -144,13 +178,14 @@ export default function LoginPage() {
               </div>
             ) : null}
 
-            <form method="POST" onSubmit={handleSubmit} className="space-y-5">
+            <form method="POST" noValidate onSubmit={handleSubmit} className="space-y-5">
               <div className="space-y-1.5">
-                <Label htmlFor="email">Work email</Label>
+                <Label htmlFor="email">{t('login.email')}</Label>
                 <Input
                   id="email"
                   name="email"
                   type="email"
+                  dir="ltr"
                   autoComplete="username"
                   spellCheck={false}
                   autoCapitalize="none"
@@ -167,11 +202,12 @@ export default function LoginPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="password">{t('login.password')}</Label>
                 <div className="relative flex items-center">
                   <Input
                     id="password"
                     name="password"
+                    dir="ltr"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
                     enterKeyHint="done"
@@ -182,7 +218,7 @@ export default function LoginPage() {
                       setPassword(e.target.value);
                       clearErrorsOnEdit();
                     }}
-                    className="pr-10"
+                    className="pe-10"
                   />
                   <Button
                     type="button"
@@ -191,7 +227,7 @@ export default function LoginPage() {
                     aria-pressed={showPassword}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-0.5 h-8 w-8 text-muted-foreground hover:text-foreground"
+                    className="absolute end-0.5 h-8 w-8 text-muted-foreground hover:text-foreground"
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -203,7 +239,7 @@ export default function LoginPage() {
               </div>
 
               <Button type="submit" disabled={submitting} className="w-full" size="lg">
-                {submitting ? 'Signing in…' : 'Sign in'}
+                {submitting ? t('login.submitting') : t('login.submit')}
               </Button>
             </form>
           </CardContent>

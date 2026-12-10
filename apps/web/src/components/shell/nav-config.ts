@@ -55,7 +55,9 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export function buildBreadcrumbs(
   pathname: string,
   navItems: ReadonlyArray<{ href: string; label: string }>,
+  translateSegment?: (key: string, fallback: string) => string,
 ): Crumb[] {
+  const seg = (key: string, fallback: string) => (translateSegment ? translateSegment(key, fallback) : fallback);
   const crumbs: Crumb[] = [{ label: 'SynapRule' }];
   const match = [...navItems]
     .sort((a, b) => b.href.length - a.href.length)
@@ -63,14 +65,21 @@ export function buildBreadcrumbs(
 
   if (!match) {
     const last = pathname.split('/').filter(Boolean).pop();
-    if (last) crumbs.push({ label: SEGMENT_LABELS[last] ?? last.replace(/-/g, ' ') });
+    if (last) {
+      const fallback = SEGMENT_LABELS[last] ?? last.replace(/-/g, ' ');
+      crumbs.push({ label: seg(last, fallback) });
+    }
     return crumbs;
   }
 
   crumbs.push({ label: match.label, href: match.href });
   const rest = pathname.slice(match.href.length).split('/').filter(Boolean);
   for (const segment of rest) {
-    crumbs.push({ label: UUID_RE.test(segment) ? 'Details' : (SEGMENT_LABELS[segment] ?? segment) });
+    if (UUID_RE.test(segment)) {
+      crumbs.push({ label: seg('details', 'Details') });
+    } else {
+      crumbs.push({ label: seg(segment, SEGMENT_LABELS[segment] ?? segment) });
+    }
   }
   return crumbs;
 }

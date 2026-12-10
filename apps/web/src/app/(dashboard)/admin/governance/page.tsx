@@ -38,6 +38,7 @@ import { describeApiError } from '@/lib/api-client';
 import { governanceApi, tenantsApi } from '@/lib/api/endpoints';
 import { consumeQueryFlag, validateWith, type FieldErrors } from '@/lib/form';
 import { formatBytes, formatDateTime, formatPercent, formatUsd } from '@/lib/format';
+import { useLanguage } from '@/lib/i18n';
 import { useResource } from '@/lib/use-resource';
 
 const WARN_AT = 0.8;
@@ -78,6 +79,7 @@ function pickSettings(s: AiGovernanceSettingsDto): GovernanceSettings {
 
 export default function GovernancePage() {
   const { user, isSuperAdmin, isTenantAdmin } = useSession();
+  const { t } = useLanguage();
   const canView = isSuperAdmin || isTenantAdmin;
 
   // Super admin picks any customer tenant; tenant admin sees their own.
@@ -131,9 +133,9 @@ export default function GovernancePage() {
   return (
     <section aria-labelledby="page-heading" className="space-y-6">
       <PageHeader
-        title="Governance"
+        title={t('governance.title')}
         meta={<DataSourcePill source="live" />}
-        description="Control what the AI may spend and how confident it must be before a verdict is automated instead of sent to a reviewer."
+        description={t('governance.desc')}
         actions={
           isSuperAdmin ? (
             <div className="flex items-center gap-2">

@@ -52,12 +52,35 @@ export function slugify(value: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-/** Strong random temporary password using Web Crypto (for one-time admin onboarding). */
+/** Strong random temporary password using Web Crypto (guaranteed to satisfy `StrongPasswordSchema`). */
 export function generateTemporaryPassword(length = 16): string {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%*';
-  const bytes = new Uint32Array(length);
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnpqrstuvwxyz';
+  const digits = '23456789';
+  const special = '!@#$%*';
+  const all = upper + lower + digits + special;
+
+  const targetLen = Math.max(length, 8);
+  const bytes = new Uint32Array(targetLen);
   crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
+
+  const chars = [
+    upper[bytes[0]! % upper.length]!,
+    lower[bytes[1]! % lower.length]!,
+    digits[bytes[2]! % digits.length]!,
+    special[bytes[3]! % special.length]!,
+  ];
+  for (let i = chars.length; i < targetLen; i += 1) {
+    chars.push(all[bytes[i]! % all.length]!);
+  }
+
+  const shuffle = new Uint32Array(chars.length);
+  crypto.getRandomValues(shuffle);
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    const j = shuffle[i]! % (i + 1);
+    [chars[i], chars[j]] = [chars[j]!, chars[i]!];
+  }
+  return chars.join('');
 }
 
 /** Reads a one-shot query flag (e.g. `?create=1`) and strips it from the URL. */

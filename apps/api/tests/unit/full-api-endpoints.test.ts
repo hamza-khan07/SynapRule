@@ -520,6 +520,31 @@ describe('Core backend API endpoints (users, admin/users, me, teams, governance,
     const deniedCross = await request(app).get('/api/v1/admin/users').set('Cookie', adminCookie);
     expect(deniedCross.status).toBe(403);
 
+    // Invalid email & weak password validation on POST /api/v1/users
+    const badEmailRes = await request(app)
+      .post('/api/v1/users')
+      .set('Cookie', adminCookie)
+      .send({
+        email: 'bad..email@demobank',
+        fullName: 'Bad Email User',
+        password: 'ChangeMeNew!123',
+        role: RoleName.COMPLIANCE_OFFICER,
+      });
+    expect(badEmailRes.status).toBe(400);
+
+    for (const weakPassword of ['short1!', 'NOLOWERCASE1!', 'NoNumber!pass', 'NoSpecialChar1']) {
+      const weakPwdRes = await request(app)
+        .post('/api/v1/users')
+        .set('Cookie', adminCookie)
+        .send({
+          email: 'valid.user@demobank.synaprule.local',
+          fullName: 'Weak Password User',
+          password: weakPassword,
+          role: RoleName.COMPLIANCE_OFFICER,
+        });
+      expect(weakPwdRes.status).toBe(400);
+    }
+
     // G-2: Tenant Admin creates user & updates role + active state
     const createRes = await request(app)
       .post('/api/v1/users')

@@ -2,6 +2,16 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.28-registration-validation-and-i18n] - 2026-12-10
+### Added & Fixed
+- **Strict Email & Password Registration Validation (`packages/shared`, `apps/api`, `apps/web`)**:
+  - Added `ValidEmailSchema` (proper format, domain TLD, no leading/trailing/consecutive dots) and `StrongPasswordSchema` (minimum 8 characters, at least one lowercase letter `[a-z]`, one number `[0-9]`, and one special character) in [`packages/shared/src/schemas/common.ts`](packages/shared/src/schemas/common.ts), wired into `CreateUserRequestSchema`, `CreateTenantRequestSchema`, `UpdateMyPreferencesRequestSchema`, and `LoginRequestSchema`.
+  - Updated [`generateTemporaryPassword`](apps/web/src/lib/form.ts) to always satisfy `StrongPasswordSchema`, surfaced validation messages & hints directly in [`UserFormDialog`](apps/web/src/components/admin/users/user-form-dialog.tsx), [`CreateTenantDialog`](apps/web/src/components/admin/tenants/create-tenant-dialog.tsx), [`/settings`](apps/web/src/app/(dashboard)/settings/page.tsx), and [`/login`](apps/web/src/app/login/page.tsx), and added schema + Supertest coverage.
+  - Sanitized [`.env.example`](.env.example) by replacing exposed Neon database host/credentials with local placeholder values and clearing the placeholder `LLM_CLOUD_API_KEY` value.
+- **Full App Urdu & Roman Urdu Language Switching (`apps/web`, `apps/api`)**:
+  - Fixed [`LanguageProvider`](apps/web/src/lib/i18n.tsx) and [`LanguageSwitcher`](apps/web/src/components/shell/language-switcher.tsx) to sync `document.documentElement.lang`/`dir`, `session.user.language`, and `localStorage`, and converted [`DashboardShell`](apps/web/src/components/shell/dashboard-shell.tsx) + [`globals.css`](apps/web/src/app/globals.css) positioning to RTL-safe logical CSS properties (`start-0`, `ps-`, `pe-`, `border-e`, `rtl:rotate-180`).
+  - Expanded English, Urdu (`ur`), and Roman Urdu (`roman_urdu`) translations across navigation, command palette, notifications popover, `/login`, `/settings`, `/overview`, admin screens (`/admin/users`, `/admin/policies`, `/admin/rules`, `/admin/governance`, `/super-admin/tenants`), `/analytics`, `/audit`, `/reviewer`, and backend coaching fallback/abstention messages in [`coaching/service.ts`](apps/api/src/modules/coaching/service.ts).
+
 ## [0.1.27-editable-settings-profile] - 2026-12-09
 ### Added
 - **Editable Profile Settings (`packages/shared`, `apps/api`, `apps/web`)**:

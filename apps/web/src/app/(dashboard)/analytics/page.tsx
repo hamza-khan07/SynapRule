@@ -13,6 +13,7 @@ import { Segmented, Skeleton } from '@/components/ui/primitives';
 import { describeApiError } from '@/lib/api-client';
 import { usersApi } from '@/lib/api/endpoints';
 import { formatNumber, formatPercent, formatUsd } from '@/lib/format';
+import { useLanguage } from '@/lib/i18n';
 import { useResource } from '@/lib/use-resource';
 
 type Range = '7' | '30' | '90' | 'all';
@@ -34,6 +35,7 @@ const EMPTY_KPIS: AnalyticsKpiResponse = {
 };
 
 export default function AnalyticsPage() {
+  const { t } = useLanguage();
   const [range, setRange] = React.useState<Range>('30');
   const [teamId, setTeamId] = React.useState<string>('all');
   const teams = useResource(() => usersApi.listTeams(), []);
@@ -48,14 +50,14 @@ export default function AnalyticsPage() {
   return (
     <section aria-labelledby="page-heading" className="space-y-6">
       <PageHeader
-        title="Analytics & Risk"
+        title={t('analytics.title')}
         meta={
           <DataSourcePill
             source="preview"
             detail="M9 Risk Intelligence & Analytics Hub backend is removed. The dashboard shell remains available with placeholder data."
           />
         }
-        description="How consistently your teams follow policy, where they slip, and how often agents push back on the AI."
+        description={t('analytics.desc')}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {(teams.data ?? []).length > 0 ? (
@@ -101,22 +103,22 @@ export default function AnalyticsPage() {
             loading={kpis.loading}
             items={[
               {
-                label: 'Adherence',
+                label: t('overview.adherence'),
                 icon: ShieldCheck,
                 value: k ? `${k.adherencePercentage.toFixed(1)}%` : '—',
                 tone: k ? (k.adherencePercentage >= 90 ? 'success' : k.adherencePercentage >= 75 ? 'warning' : 'danger') : 'default',
                 hint: `Checks that passed every rule, ${RANGE_LABEL[range]}`,
               },
-              { label: 'Checks run', icon: ListChecks, value: k ? formatNumber(k.totalChecks) : '—' },
+              { label: t('overview.checksRun'), icon: ListChecks, value: k ? formatNumber(k.totalChecks) : '—' },
               {
-                label: 'Flagged',
+                label: t('overview.flagged'),
                 icon: OctagonAlert,
                 value: k ? formatNumber(k.flaggedChecks) : '—',
                 tone: k && k.flaggedChecks > 0 ? 'warning' : 'default',
                 hint: k && k.totalChecks > 0 ? `${formatPercent(k.flaggedChecks / k.totalChecks, 1)} of checks, incl. sent for review` : undefined,
               },
               {
-                label: 'Override ratio',
+                label: t('overview.overrideRatio'),
                 icon: Activity,
                 value: k ? formatPercent(k.overrideRatio, 1) : '—',
                 hint: 'Share of flags agents overrode',
@@ -133,8 +135,8 @@ export default function AnalyticsPage() {
             <div className="rounded-xl border bg-card shadow-panel">
               <EmptyState
                 icon={BarChart3}
-                title={`No metrics available (${RANGE_LABEL[range]})`}
-                description="M9 Analytics & Risk backend module has been removed; live KPIs are currently disabled."
+                title={t('overview.analyticsDisabledTitle')}
+                description={t('analytics.emptyDesc')}
               />
             </div>
           ) : k ? (
