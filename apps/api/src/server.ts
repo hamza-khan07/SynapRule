@@ -2,7 +2,10 @@ import { Redis } from 'ioredis';
 import { createApp } from './app.js';
 import { getEnv } from './config/env.js';
 import { createAIGovernanceModule } from './modules/ai-governance/index.js';
+import { createAnalyticsRiskModule } from './modules/analytics-risk/index.js';
 import { createCoachingModule } from './modules/coaching/index.js';
+import { createIntegrationNotificationModule } from './modules/integration-notification/index.js';
+import { createOversightAuditModule } from './modules/oversight-audit/index.js';
 import {
   BullMqPolicyIngestionQueue,
   MinioS3Storage,
@@ -90,6 +93,29 @@ async function main(): Promise<void> {
     auth: tenancyIdentity,
   });
 
+  const oversightAudit = createOversightAuditModule({
+    prisma,
+    eventBus,
+    auth: tenancyIdentity,
+    coachingOversight: coaching.service,
+  });
+  tenancyIdentity.service.setLastLoginProvider((tenantId) =>
+    oversightAudit.ledgerService.getLastLoginByUser(tenantId),
+  );
+  coaching.service.setAbstentionEscalationHandler(async (payload) => {
+    await oversightAudit.oversightService?.createEscalationFromAbstention(payload);
+  });
+
+  const analyticsRisk = createAnalyticsRiskModule({ prisma, auth: tenancyIdentity });
+
+  const integrationNotification = createIntegrationNotificationModule({
+    prisma,
+    eventBus,
+    auth: tenancyIdentity,
+    userDirectory: tenancyIdentity.service,
+    submissionOwners: coaching.service,
+  });
+
   const app = createApp({
     webOrigin: env.WEB_ORIGIN,
     eventBus,
@@ -98,6 +124,9 @@ async function main(): Promise<void> {
     policyManagement,
     ruleEngine,
     coaching,
+    oversightAudit,
+    analyticsRisk,
+    integrationNotification,
     checkDatabase: async () => {
       await prisma.$queryRaw`SELECT 1`;
       return true;

@@ -48,7 +48,7 @@ The complete specification and source of truth for names, requirement IDs (`FR-x
 │   │   │       ├── analytics-risk/
 │   │   │       ├── ai-governance/
 │   │   │       ├── learning/                 # Placeholder (out of demo scope)
-│   │   │       └── integration-notification/ # Placeholder (out of demo scope)
+│   │   │       └── integration-notification/ # In-app notifications (rest of M10 out of demo scope)
 │   │   └── tests/           # unit/ and integration/
 │   └── web/                 # Next.js App Router PWA & Admin/Reviewer Console
 ├── packages/

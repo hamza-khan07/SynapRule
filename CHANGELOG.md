@@ -2,6 +2,26 @@
 
 All notable changes to SynapRule will be documented in this file.
 
+## [0.1.30-restore-m7-m9-m10-backend] - 2026-12-23
+### Added
+- Restored the M7 (`oversight-audit`), M9 (`analytics-risk`) and M10 in-app notification backends removed in 0.1.25:
+  - [`oversight-audit`](apps/api/src/modules/oversight-audit/index.ts) and [`analytics-risk`](apps/api/src/modules/analytics-risk/index.ts), with their unit and integration tests, recovered from git history.
+  - Rebuilt from the shared DTOs, because the 0.1.24 code was never committed: `GET /api/v1/audit/ledger/entries`, `EscalationCaseDto.detail`, ledger-derived `lastLoginAt`, and the [`integration-notification`](apps/api/src/modules/integration-notification/index.ts) module (`GET /api/v1/notifications`, `POST /api/v1/notifications/:notificationId/read`, `POST /api/v1/notifications/read-all`).
+  - Cross-module access goes through ports only: `CoachingOversightPort`, `UserDirectoryPort`, `SubmissionOwnerPort` and `setLastLoginProvider`. `tenancy-identity` no longer needs to read `ledger_entry`.
+  - Re-added the coaching abstention hook, so abstained checks open an escalation case again.
+  - Notifications go to compliance officers (or tenant admins if there are none) on escalation, to the submitting agent on a verdict, and to tenant admins and compliance officers when a policy document is indexed or fails.
+- New tests: [`integration-notification.test.ts`](apps/api/tests/unit/integration-notification.test.ts) and the PostgreSQL suite [`oversight-notifications.test.ts`](apps/api/tests/integration/oversight-notifications.test.ts).
+### Changed
+- Reconnected `/reviewer`, `/audit`, `/analytics`, `/overview`, the flag override dialog and the notification bell (refreshes every minute and on open) to the live API, and replaced the "backend removed" texts in English, Urdu and Roman Urdu.
+### Fixed
+- Two defects in the original oversight code (0.1.17):
+  - The submission status is now computed from all flags of the submission ([`submission-status.ts`](apps/api/src/modules/coaching/submission-status.ts)), under a row lock. Overriding or approving one flag no longer lifts the hold of another escalated flag, undoes a rejection, or clears a submission that still has open flags.
+  - A flag returned by the reviewer can be overridden again: it gets a new escalation case and the earlier signed verdict is kept. Migration `20261223000000_allow_new_case_for_returned_flag` replaces the unique index on `escalation_case.flag_id` with one unresolved case per flag. The case is created before the flag changes, so a failure no longer leaves the flag stuck.
+### Verified
+- Typecheck, ESLint, 75 API and 20 web unit tests, `next build`, and 13 integration tests on throwaway PostgreSQL databases with the new migration applied. Signed-in browser run of override, escalation, notification, verdict, ledger verification and KPIs on a throwaway seeded database.
+### Known issues
+- Cases do not escalate automatically when the SLA expires (`FR-7.5`, `Algorithm 8`).
+
 ## [0.1.29-ui-visual-redesign] - 2026-12-11
 ### Changed
 - **Complete visual redesign of the web console (`apps/web`)**. Visual and UX only: no API, authentication or business-logic changes.

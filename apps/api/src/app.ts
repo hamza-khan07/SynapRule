@@ -3,7 +3,10 @@ import cors from 'cors';
 import express, { type Express, type Request, type Response } from 'express';
 import helmet from 'helmet';
 import type { AIGovernanceModule } from './modules/ai-governance/index.js';
+import type { AnalyticsRiskModule } from './modules/analytics-risk/index.js';
 import type { CoachingModule } from './modules/coaching/index.js';
+import type { IntegrationNotificationModule } from './modules/integration-notification/index.js';
+import type { OversightAuditModule } from './modules/oversight-audit/index.js';
 import type { PolicyManagementModule } from './modules/policy-management/index.js';
 import type { RuleEngineModule } from './modules/rule-engine/index.js';
 import type { TenancyIdentityModule } from './modules/tenancy-identity/index.js';
@@ -24,10 +27,14 @@ export interface CreateAppOptions {
     | 'meController'
   > &
     Partial<Pick<TenancyIdentityModule, 'adminUsersRouter' | 'teamsRouter' | 'meRouter'>>;
+  oversightAudit?: Pick<OversightAuditModule, 'auditRouter'> &
+    Partial<Pick<OversightAuditModule, 'oversightRouter'>>;
   policyManagement?: Pick<PolicyManagementModule, 'policyRouter'>;
   ruleEngine?: Pick<RuleEngineModule, 'ruleRouter'>;
   coaching?: Pick<CoachingModule, 'checksRouter' | 'coachingRouter'>;
   aiGovernance?: Pick<AIGovernanceModule, 'governanceRouter'>;
+  analyticsRisk?: Pick<AnalyticsRiskModule, 'analyticsRouter'>;
+  integrationNotification?: Pick<IntegrationNotificationModule, 'notificationsRouter'>;
 }
 
 /**
@@ -112,6 +119,13 @@ export function createApp(options: CreateAppOptions = {}): Express {
     }
   }
 
+  if (options.oversightAudit) {
+    app.use('/api/v1/audit', options.oversightAudit.auditRouter);
+    if (options.oversightAudit.oversightRouter) {
+      app.use('/api/v1/oversight', options.oversightAudit.oversightRouter);
+    }
+  }
+
   if (options.policyManagement) {
     app.use('/api/v1/policies', options.policyManagement.policyRouter);
   }
@@ -127,6 +141,14 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   if (options.aiGovernance?.governanceRouter) {
     app.use('/api/v1/governance', options.aiGovernance.governanceRouter);
+  }
+
+  if (options.analyticsRisk) {
+    app.use('/api/v1/analytics', options.analyticsRisk.analyticsRouter);
+  }
+
+  if (options.integrationNotification) {
+    app.use('/api/v1/notifications', options.integrationNotification.notificationsRouter);
   }
 
   app.use(notFoundHandler);

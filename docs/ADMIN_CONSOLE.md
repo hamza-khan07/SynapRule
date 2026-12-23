@@ -22,19 +22,19 @@ fakes a successful backend write.
 | :--- | :--- | :--- | :--- |
 | `/overview` | Super admin, tenant admin | Live | Super admin: tenant counts, recently added tenants, service health (`GET /api/v1/health`). Tenant admin: KPIs and most-violated clauses (`GET /api/v1/analytics/kpis`), rule and pack counts, quick actions. |
 | `/super-admin/tenants` | Super admin | Live | Tenant Management: stats, search, status and sector filters, details drawer, create tenant (with first admin), suspend/reactivate with confirmation and ledger reason. |
-| `/admin/users` | Super admin, tenant admin, manager | Live (tenant), preview (super admin) | Admin Users: stats, search, role and status filters, add/edit user with role and permission matrix, activate/deactivate. |
+| `/admin/users` | Super admin, tenant admin, manager | Live | Admin Users: stats, search, role and status filters, add/edit user with role and permission matrix, activate/deactivate. |
 | `/admin/policies` | Tenant admin, compliance officer | Live | Drag-and-drop PDF/DOCX upload (≤ 50 MB) with real upload progress, live pipeline status (Uploaded → Queued → Processing → Completed / Failed) polled every 2.5 s, library filters (pack, status, date), document drawer with errors, version history, clause preview and retry. |
 | `/admin/rules` | Tenant admin¹ | Live | Rule library with status, pack and severity filters. |
 | `/admin/rules/new` | Tenant admin¹ | Live | Visual JSON-Logic builder (nested all/any groups, negation, 13 operators) with a split-screen live JSON-Logic preview and a local test runner; natural-language compiler (`POST /api/v1/rules/compile`) with review-before-save; save as draft or save and activate. |
 | `/admin/rules/[ruleId]` | Tenant admin¹ | Live | Version history timeline with the active version marked, compare any two versions (property table and line diff), activate, rollback with confirmation and reason, edit as a new version, delete. |
-| `/admin/governance` | Super admin (any tenant), tenant admin | Live limits, preview spend | Budget meters (consumed, remaining, limit) with warnings at 80 %, 14-day spend chart with daily-limit line, month-end projection, limit editing, confidence-threshold slider and numeric input with presets and explanation, data sovereignty, save/reset with confirmation. |
+| `/admin/governance` | Super admin (any tenant), tenant admin | Live | Budget meters (consumed, remaining, limit) with warnings at 80 %, 14-day spend chart with daily-limit line, month-end projection, limit editing, confidence-threshold slider and numeric input with presets and explanation, data sovereignty, save/reset with confirmation. |
 | `/settings` | Everyone | Live | Profile from the session, session security policy, local interface preferences, API endpoint. |
-| `/agent` | Frontline agent | Live rules, local history | Agent home: start a check or ask a question, a "before you submit" list of the active rules by severity (`GET /api/v1/rules`), and the checks run in this browser (G-12). |
+| `/agent` | Frontline agent | Live | Agent home: start a check or ask a question, a "before you submit" list of the active rules by severity (`GET /api/v1/rules`), and the agent's own check history (`GET /api/v1/checks?mine=true`). |
 | `/coaching/submit` | Frontline agent | Live | Task form built from the active rules' JSON-Logic (G-16), `POST /api/v1/checks` with an idempotency key, flags shown under the field they apply to with severity, reason, confidence and expandable clause citations; result summary, suggestions and advisory notice; override with written justification (`POST /api/v1/oversight/flags/:id/override`), escalated when high or critical. |
 | `/coaching/ask` | Frontline agent | Live | Ask the Policy chat (`POST /api/v1/coaching/ask`): example prompts, cited answers with confidence and tier, follow-up suggestions, out-of-scope and abstained states, retry, new conversation. |
-| `/reviewer` | Compliance officer | Live | Reviewer queue (`GET /api/v1/oversight/cases`): open / past SLA / high-critical / resolved counts, status and severity filters, SLA countdown; case drawer with approve / reject / return and their effects, reason, AI-feedback label, confirmation, and the signed verdict with its SHA-256 digest (`POST /api/v1/oversight/cases/:id/verdict`). |
-| `/audit` | Auditor | Live | Ledger verification (`GET /api/v1/audit/ledger/verify`) for the whole ledger or an entry range, intact / tampered result with the first broken entry, and this session's run history. Runs only on request because each run is itself written to the ledger. |
-| `/analytics` | Manager, compliance officer | Live | KPIs for 7 / 30 / 90 days or all time (`GET /api/v1/analytics/kpis`): adherence, checks, flagged share, override ratio, violations by clause, check outcomes and AI cost per check. |
+| `/reviewer` | Compliance officer | Live | Reviewer queue (`GET /api/v1/oversight/cases`): open / past SLA / high-critical / resolved counts, status and severity filters, SLA countdown; case drawer with the flag reason, submitted fields, agent justification and citations, approve / reject / return and their effects, reason, AI-feedback label, confirmation, and the signed verdict with its SHA-256 digest (`POST /api/v1/oversight/cases/:id/verdict`). |
+| `/audit` | Auditor | Live | Ledger verification (`GET /api/v1/audit/ledger/verify`) for the whole ledger or an entry range, intact / tampered result with the first broken entry, and this session's run history. Lists the latest 50 entries (`GET /api/v1/audit/ledger/entries`) with JSON export. Verification runs only on request because each run is itself written to the ledger. |
+| `/analytics` | Manager, compliance officer | Live | KPIs for 7 / 30 / 90 days or all time, with a team filter (`GET /api/v1/analytics/kpis`): adherence, checks, flagged share, override ratio, violations by clause, check outcomes and AI cost per check. |
 
 ¹ Compliance officers may also author rules (the API allows it), but their menu doesn't list Rules yet.
 
@@ -44,32 +44,22 @@ Shell: collapsible sidebar (state saved in `localStorage`), mobile drawer, bread
 Language: the top bar has an English / اردو / Roman Urdu switcher. The agent screens (`/agent`,
 `/coaching/submit`, `/coaching/ask`) are translated and send the choice as `language` on checks and
 questions. Urdu switches those screens to right-to-left with Noto Naskh Arabic; API text uses
-`dir="auto"` so English rule text inside an Urdu page still reads correctly. The choice is saved in
-`localStorage` (G-14); the sidebar, breadcrumb and admin screens stay in English (G-17).
+`dir="auto"` so English rule text inside an Urdu page still reads correctly. The choice is saved to the
+profile (`PATCH /api/v1/me`) and in `localStorage`. The sidebar, breadcrumb and admin screens are translated too;
+some table, drawer and form labels are still English.
 
 ## Backend integration gaps
 
-These need API work before the matching UI can go live. The UI marks each one with a `TODO(FR-x.y)` comment.
+These still need API work. Closed: G-1 to G-5, G-8, G-11 to G-15 (0.1.24, and again in 0.1.30 for the M7/M9/M10 ones) and
+G-17 (0.1.28). The full exam pack (`FR-7.3`) is deferred; `/audit` exports the listed entries only.
 
 | ID | Needed endpoint / field | Used by | Current behaviour |
 | :--- | :--- | :--- | :--- |
-| G-1 | `GET /api/v1/admin/users` (cross-tenant directory for the platform tenant) and `users-roles` in the super admin's `allowedMenus` | Admin Users (super admin) | Preview directory; the sidebar adds the entry for super admins client-side. |
-| G-2 | `POST /api/v1/users`, `PATCH /api/v1/users/:id` (`role`, `isActive`) | Admin Users | Add, edit and activate/deactivate are applied locally and marked "Unsaved". |
-| G-3 | `lastLoginAt` on `UserDto` | Admin Users | Live rows show "Not tracked". |
-| G-4 | `GET` / `PUT /api/v1/governance/settings` returning `AiGovernanceSettingsDto` (`spentToday`, `spentMonth`); super admin needs a `tenantId` parameter | Governance | Limits come live from `GET /api/v1/tenants/:id`; spend is preview; saving applies to the page only. |
-| G-5 | Daily spend series from `ai_usage_log` (e.g. `GET /api/v1/governance/usage?days=14`) | Governance chart | Synthetic but internally consistent series. |
 | G-6 | Tenant `plan`, primary admin email, and a `PENDING` status | Tenant Management | Columns show sector and AI budget instead; the Pending stat shows "—" because provisioning is synchronous. |
 | G-7 | `createdBy` and `changeSummary` on `RuleVersionDto` | Rule version history | Author shows "Author in audit ledger"; the change summary is computed client-side by diffing versions. |
-| G-8 | Notification feed (e.g. `GET /api/v1/notifications`) | Top bar | Empty state that says notifications are not connected yet. |
 | G-9 | Retry endpoint for failed ingestion | Policies | Retry re-uploads the file as a new version (`-retry-N` label). |
 | G-10 | Policy listing across all packs | Policies | The console loads each pack's documents and merges them. Policies are not available to the platform tenant, so "filter by tenant" is "filter by policy pack". |
-| G-11 | Flag reason, citations, submission fields and override justification on `EscalationCaseDto` (or `GET /api/v1/oversight/cases/:id` returning them) | Reviewer case drawer | Shows case, flag and submission ids and asks the reviewer to confirm the details with the agent. |
-| G-12 | List of the agent's own checks (e.g. `GET /api/v1/checks?mine=true`) | Agent home | Remembers the last 8 checks run in this browser (`localStorage`). |
-| G-13 | Ledger entry list and export (e.g. `GET /api/v1/audit/ledger/entries`, exam-pack export) | Audit Ledger | Verification only; history lists this session's runs. |
-| G-14 | `PATCH` for the signed-in user's `language` | Language switcher | Choice saved in `localStorage`; the profile language is only the starting value. |
-| G-15 | Teams endpoint for the KPI `teamId` filter | Analytics | Tenant-wide KPIs only. |
 | G-16 | Task form templates per task type | Submit Task Check | Fields are inferred from the active rules' JSON-Logic (`src/lib/task-fields.ts`); agents can add extra fields or type a custom task type. |
-| G-17 | Translated navigation labels (shell chrome) | Sidebar, breadcrumb, command palette | English in every language; page content of the agent screens is translated. |
 
 ## Local development
 

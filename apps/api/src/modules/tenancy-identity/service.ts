@@ -61,6 +61,9 @@ export interface LoginResult {
   expiresAt: string;
 }
 
+/** Latest successful sign-in (ISO timestamp) per user id for one tenant. */
+export type LastLoginProvider = (tenantId: string) => Promise<Map<string, string>>;
+
 export interface TenancyIdentityServiceDeps {
   repository: TenancyIdentityRepository;
   sessionStore: SessionStore;
@@ -91,6 +94,7 @@ function toAuthUserDto(record: ActiveAuthUserRecord): AuthUserDto {
 export class TenancyIdentityService {
   private readonly sessionTtlSeconds: number;
   private readonly now: () => Date;
+  private lastLoginProvider?: LastLoginProvider;
 
   constructor(private readonly deps: TenancyIdentityServiceDeps) {
     const minutes = deps.sessionInactivityMinutes ?? DEFAULT_SESSION_INACTIVITY_MINUTES;
@@ -291,15 +295,38 @@ export class TenancyIdentityService {
     return tenant;
   }
 
+  /** Supplies `UserDto.lastLoginAt` from the audit ledger without querying its tables here. */
+  public setLastLoginProvider(provider: LastLoginProvider): void {
+    this.lastLoginProvider = provider;
+  }
+
   public async listUsersByTenant(tenantId: string): Promise<UserDto[]> {
-    return this.deps.repository.listUsersByTenant(tenantId);
+    return this.withLastLogin(await this.deps.repository.listUsersByTenant(tenantId));
+  }
+
+  /** Ids of active users holding any of `roles` in the tenant. */
+  public async listActiveUserIdsByRole(tenantId: string, roles: RoleName[]): Promise<string[]> {
+    const users = await this.deps.repository.listUsersByTenant(tenantId);
+    return users.filter((u) => u.isActive && roles.includes(u.role)).map((u) => u.id);
+  }
+
+  private async withLastLogin(users: UserDto[]): Promise<UserDto[]> {
+    const provider = this.lastLoginProvider;
+    if (!provider || users.length === 0) {
+      return users;
+    }
+    const tenantIds = Array.from(new Set(users.map((u) => u.tenantId)));
+    const lastLogins = new Map(
+      (await Promise.all(tenantIds.map((id) => provider(id)))).flatMap((m) => Array.from(m)),
+    );
+    return users.map((u) => ({ ...u, lastLoginAt: lastLogins.get(u.id) ?? u.lastLoginAt ?? null }));
   }
 
   public async listAllNonPlatformUsers(): Promise<UserDto[]> {
     if (!this.deps.repository.listAllNonPlatformUsers) {
       return [];
     }
-    return this.deps.repository.listAllNonPlatformUsers();
+    return this.withLastLogin(await this.deps.repository.listAllNonPlatformUsers());
   }
 
   public async listTeamsByTenant(tenantId: string): Promise<TeamDto[]> {

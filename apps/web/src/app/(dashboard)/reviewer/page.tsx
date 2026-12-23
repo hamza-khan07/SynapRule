@@ -22,7 +22,7 @@ import {
   SubmitVerdictRequestSchema,
 } from '@synaprule/shared';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
-import { DataSourcePill, DetailList, EmptyState, PageHeader, Panel, StatStrip, TableSkeleton } from '@/components/admin/page';
+import { DataSourcePill, DetailList, EmptyState, ErrorState, PageHeader, Panel, StatStrip, TableSkeleton } from '@/components/admin/page';
 import { SeverityBadge } from '@/components/admin/status-badge';
 import { useSession } from '@/components/shell/session-context';
 import { Alert } from '@/components/ui/alert';
@@ -34,6 +34,8 @@ import { Segmented } from '@/components/ui/primitives';
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { toast } from '@/components/ui/toaster';
+import { describeApiError } from '@/lib/api-client';
+import { oversightApi, type SignedVerdictResponse } from '@/lib/api/endpoints';
 import { formatDateTime, formatPercent, formatRelative } from '@/lib/format';
 import { useLanguage } from '@/lib/i18n';
 import { SEVERITY_META } from '@/lib/status';
@@ -86,17 +88,11 @@ function formatDue(iso: string, now: number): string {
   return diff < 0 ? `${span} overdue` : `in ${span}`;
 }
 
-export interface SignedVerdictResponse {
-  escalationCase: EscalationCaseDto;
-  verdict: NonNullable<EscalationCaseDto['verdict']>;
-  signatureDigest: string;
-}
-
 export default function ReviewerQueuePage() {
   const { user } = useSession();
   const { t } = useLanguage();
   const canDecide = user.role === 'COMPLIANCE_OFFICER' || user.role === 'TENANT_ADMIN';
-  const cases = useResource<EscalationCaseDto[]>(async () => [], []);
+  const cases = useResource(() => oversightApi.listCases(), []);
   const [filter, setFilter] = React.useState<QueueFilter>('open');
   const [severity, setSeverity] = React.useState<'all' | Severity>('all');
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
@@ -130,12 +126,7 @@ export default function ReviewerQueuePage() {
     <section aria-labelledby="page-heading" className="space-y-6">
       <PageHeader
         title={t('reviewer.title')}
-        meta={
-          <DataSourcePill
-            source="preview"
-            detail="M7 Human Oversight backend has been removed; dashboard UI is preserved."
-          />
-        }
+        meta={<DataSourcePill source="live" />}
         description={t('reviewer.desc')}
         actions={
           <Button variant="outline" onClick={() => void cases.reload()} loading={cases.loading && !cases.initialLoading}>
@@ -186,6 +177,8 @@ export default function ReviewerQueuePage() {
       >
         {cases.initialLoading ? (
           <TableSkeleton rows={5} columns={6} />
+        ) : cases.error ? (
+          <ErrorState message={describeApiError(cases.error)} onRetry={() => void cases.reload()} />
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={ShieldCheck}
@@ -265,7 +258,10 @@ export default function ReviewerQueuePage() {
         canDecide={canDecide}
         now={now}
         onOpenChange={(open) => !open && setSelectedId(null)}
-        onDecided={(updated) => cases.mutate((cases.data ?? []).map((c) => (c.id === updated.id ? updated : c)))}
+        onDecided={(updated) =>
+          // The verdict response carries no case context, so keep the detail already loaded.
+          cases.mutate((prev) => (prev ?? []).map((c) => (c.id === updated.id ? { ...updated, detail: updated.detail ?? c.detail } : c)))
+        }
       />
     </section>
   );
@@ -276,7 +272,7 @@ function CaseDrawer({
   canDecide,
   now,
   onOpenChange,
-  onDecided: _onDecided,
+  onDecided,
 }: {
   caseItem: EscalationCaseDto | null;
   canDecide: boolean;
@@ -506,9 +502,20 @@ function CaseDrawer({
         description={`${DECISIONS.find((d) => d.value === decision)?.effect ?? ''} Your verdict is signed and written to the tamper-evident ledger; it can’t be edited afterwards.`}
         confirmLabel="Sign and submit"
         onConfirm={async () => {
-          toast.error('Human Oversight backend disabled', {
-            description: 'M7 Human Oversight backend has been removed, so verdicts cannot be saved.',
-          });
+          if (!decision) return;
+          try {
+            const result = await oversightApi.submitVerdict(caseItem.id, {
+              decision,
+              reason: reason.trim(),
+              ...(feedback ? { feedbackLabel: feedback } : {}),
+            });
+            setSigned(result);
+            onDecided(result.escalationCase);
+            toast.success('Verdict signed', { description: `Case #${shortId(caseItem.id)} is resolved.` });
+          } catch (err) {
+            toast.error('Verdict was not saved', { description: describeApiError(err) });
+            throw err;
+          }
         }}
       />
     </Sheet>

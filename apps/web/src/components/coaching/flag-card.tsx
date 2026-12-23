@@ -18,6 +18,8 @@ import {
 import { Field } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/input';
 import { toast } from '@/components/ui/toaster';
+import { describeApiError } from '@/lib/api-client';
+import { oversightApi } from '@/lib/api/endpoints';
 import { contentLangProps, useLanguage, type MessageKey } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { CitationList, ConfidenceMeter } from './citations';
@@ -117,7 +119,7 @@ function OverrideDialog({
   open,
   onOpenChange,
   flag,
-  onDone: _onDone,
+  onDone,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -144,10 +146,12 @@ function OverrideDialog({
     }
     setBusy(true);
     try {
-      setError('Human Oversight backend (M7) has been removed; overrides cannot be persisted.');
-      toast.error('Overrides disabled', {
-        description: 'M7 Human Oversight backend module has been removed.',
-      });
+      const result = await oversightApi.overrideFlag(flag.id, parsed.data.justification);
+      toast.success(result.escalated ? t('submit.override.escalated') : t('submit.override.done'));
+      onDone(result.status);
+      onOpenChange(false);
+    } catch (err) {
+      setError(describeApiError(err));
     } finally {
       setBusy(false);
     }

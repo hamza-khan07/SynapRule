@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import request from 'supertest';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   CheckStatus,
   DomainEventTypes,
@@ -25,7 +25,10 @@ import {
 } from '@synaprule/shared';
 import { createApp } from '../../src/app.js';
 import { createAIGovernanceModule, type CostGovernorRepository } from '../../src/modules/ai-governance/index.js';
+import { createAnalyticsRiskModule } from '../../src/modules/analytics-risk/index.js';
 import { createCoachingModule, type CoachingRepository } from '../../src/modules/coaching/index.js';
+import { createIntegrationNotificationModule } from '../../src/modules/integration-notification/index.js';
+import { createOversightAuditModule, type LedgerService } from '../../src/modules/oversight-audit/index.js';
 import {
   InMemorySessionStore,
   createTenancyIdentityModule,
@@ -437,7 +440,7 @@ class InMemoryCoachingRepo implements CoachingRepository {
   }
 }
 
-describe('Core backend API endpoints (users, admin/users, me, teams, governance, checks, and removed M7/M9/M10 routes)', () => {
+describe('Core backend API endpoints (users, admin/users, me, teams, governance, checks, oversight, audit, analytics, and notifications)', () => {
   let passwordHash: string;
 
   beforeAll(async () => {
@@ -488,13 +491,66 @@ describe('Core backend API endpoints (users, admin/users, me, teams, governance,
       auth: tenancyIdentity,
     });
 
+    const listEntries = vi.fn(async () => ({ items: [], totalCount: 0, latestSeq: 0 }));
+    const oversightAudit = createOversightAuditModule({
+      ledgerService: { listEntries } as unknown as LedgerService,
+      eventBus,
+      auth: tenancyIdentity,
+      coachingOversight: coaching.service,
+      oversightRepository: {
+        createEscalationCase: async () => {
+          throw new Error('Not used');
+        },
+        listEscalationCases: async () => [],
+        getEscalationCaseById: async () => null,
+        recordSignedVerdict: async () => null,
+      },
+      registerSubscriber: false,
+    });
+    tenancyIdentity.service.setLastLoginProvider(async (tenantId) =>
+      tenantId === BANK_TENANT_ID
+        ? new Map([[BANK_AGENT_ID, '2026-12-09T09:00:00.000Z']])
+        : new Map(),
+    );
+
+    const analyticsRisk = createAnalyticsRiskModule({
+      repository: {
+        getAggregatedKpiMetrics: async () => ({
+          totalChecks: 0,
+          compliantChecks: 0,
+          flaggedChecks: 0,
+          totalFlags: 0,
+          overriddenFlags: 0,
+          totalAiCostUsd: 0,
+          violationsByClause: [],
+        }),
+      },
+      auth: tenancyIdentity,
+    });
+
+    const integrationNotification = createIntegrationNotificationModule({
+      repository: {
+        createMany: async () => undefined,
+        listForUser: async () => ({ items: [], unreadCount: 0 }),
+        markRead: async () => null,
+        markAllRead: async () => 0,
+      },
+      eventBus,
+      auth: tenancyIdentity,
+      userDirectory: tenancyIdentity.service,
+      submissionOwners: coaching.service,
+    });
+
     const app = createApp({
       tenancyIdentity,
       aiGovernance,
       coaching,
+      oversightAudit,
+      analyticsRisk,
+      integrationNotification,
     });
 
-    return { app, published };
+    return { app, published, listEntries };
   }
 
   async function loginAs(app: ReturnType<typeof createApp>, email: string) {
@@ -624,8 +680,8 @@ describe('Core backend API endpoints (users, admin/users, me, teams, governance,
     expect(teamsRes.body.items[0].name).toBe('Branch Operations');
   });
 
-  it('supports AI governance settings read/update + usage series, checks list, and returns 404 for removed M7/M9/M10 routes', async () => {
-    const { app, published } = setupTestApp();
+  it('supports AI governance settings read/update + usage series, checks list, and the M7/M9/M10 routes', async () => {
+    const { app, published, listEntries } = setupTestApp();
     const superCookie = await loginAs(app, 'superadmin@platform.synaprule.local');
     const adminCookie = await loginAs(app, 'admin@demobank.synaprule.local');
     const agentCookie = await loginAs(app, 'agent@demobank.synaprule.local');
@@ -664,11 +720,31 @@ describe('Core backend API endpoints (users, admin/users, me, teams, governance,
     expect(checksRes.body.items).toHaveLength(1);
     expect(checksRes.body.items[0].taskType).toBe('kyc_onboarding');
 
-    // Removed M7, M9, M10 routes return 404
-    expect((await request(app).get('/api/v1/oversight/cases').set('Cookie', adminCookie)).status).toBe(404);
-    expect((await request(app).get('/api/v1/audit/ledger/entries').set('Cookie', auditorCookie)).status).toBe(404);
-    expect((await request(app).get('/api/v1/audit/ledger/verify').set('Cookie', auditorCookie)).status).toBe(404);
-    expect((await request(app).get('/api/v1/analytics/kpis').set('Cookie', adminCookie)).status).toBe(404);
-    expect((await request(app).get('/api/v1/notifications').set('Cookie', adminCookie)).status).toBe(404);
+    // M7, M9 and M10 routes are mounted, tenant-scoped and role-guarded
+    const cases = await request(app).get('/api/v1/oversight/cases').set('Cookie', adminCookie);
+    expect(cases.status).toBe(200);
+    expect(cases.body.cases).toEqual([]);
+
+    const entries = await request(app)
+      .get('/api/v1/audit/ledger/entries?limit=5&beforeSeq=9')
+      .set('Cookie', auditorCookie);
+    expect(entries.status).toBe(200);
+    expect(entries.body).toEqual({ items: [], totalCount: 0, latestSeq: 0 });
+    expect(listEntries).toHaveBeenCalledWith(BANK_TENANT_ID, { limit: 5, beforeSeq: 9 });
+    expect(
+      (await request(app).get('/api/v1/audit/ledger/entries').set('Cookie', agentCookie)).status,
+    ).toBe(403);
+    expect(
+      (await request(app).get('/api/v1/audit/ledger/entries?limit=500').set('Cookie', auditorCookie))
+        .status,
+    ).toBe(400);
+
+    expect((await request(app).get('/api/v1/analytics/kpis').set('Cookie', adminCookie)).status).toBe(200);
+    expect((await request(app).get('/api/v1/notifications').set('Cookie', agentCookie)).status).toBe(200);
+
+    // lastLoginAt comes from the ledger through the provider port
+    const usersRes = await request(app).get('/api/v1/users').set('Cookie', adminCookie);
+    const users = usersRes.body.items as UserDto[];
+    expect(users.find((u) => u.id === BANK_AGENT_ID)?.lastLoginAt).toBe('2026-12-09T09:00:00.000Z');
   });
 });

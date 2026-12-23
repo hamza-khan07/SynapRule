@@ -264,6 +264,12 @@ function TenantOverview() {
   const { t } = useLanguage();
   const rules = useResource(() => rulesApi.list(), []);
   const packs = useResource(() => policiesApi.listPacks(), []);
+  const kpis = useResource(() => analyticsApi.kpis(), []);
+  const topClauses = (kpis.data?.violationsByClause ?? [])
+    .slice()
+    .sort((a, b) => b.violationCount - a.violationCount)
+    .slice(0, 6);
+  const hasChecks = (kpis.data?.totalChecks ?? 0) > 0;
 
   const ruleItems = rules.data ?? [];
   const activeRules = ruleItems.filter((r) => r.activeVersion).length;
@@ -359,12 +365,33 @@ function TenantOverview() {
           description={t('overview.mostViolatedClausesDesc')}
           bodyClassName="px-5 pb-5"
         >
-          <EmptyState
-            icon={ListChecks}
-            title={t('overview.analyticsDisabledTitle')}
-            description={t('overview.analyticsDisabledDesc')}
-            className="py-10"
-          />
+          {kpis.initialLoading ? (
+            <Skeleton className="h-40 w-full" />
+          ) : kpis.error ? (
+            <ErrorState message={describeApiError(kpis.error)} onRetry={() => void kpis.reload()} />
+          ) : topClauses.length === 0 ? (
+            <EmptyState
+              icon={hasChecks ? CheckCircle2 : ListChecks}
+              title={t(hasChecks ? 'overview.noViolationsTitle' : 'overview.noChecksTitle')}
+              description={t(hasChecks ? 'overview.noViolationsDesc' : 'overview.noChecksDesc')}
+              className="py-10"
+            />
+          ) : (
+            <BarList
+              label={t('overview.mostViolatedClauses')}
+              format={formatNumber}
+              items={topClauses.map((c) => ({
+                key: c.clauseId,
+                value: c.violationCount,
+                label: (
+                  <>
+                    {c.sectionNo ? <span className="tabular me-1.5 text-muted-foreground">§{c.sectionNo}</span> : null}
+                    {c.heading ?? t('overview.untitledClause')}
+                  </>
+                ),
+              }))}
+            />
+          )}
         </Panel>
         <HealthPanel />
       </div>

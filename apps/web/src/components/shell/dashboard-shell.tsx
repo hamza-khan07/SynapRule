@@ -16,7 +16,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import type { AuthUserDto, NotificationDto } from '@synaprule/shared';
+import type { AuthUserDto } from '@synaprule/shared';
 import { Button } from '@/components/ui/button';
 import { DialogOverlay } from '@/components/ui/dialog';
 import {
@@ -29,10 +29,13 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/primitives';
+import { toast } from '@/components/ui/toaster';
 import { Tooltip, TooltipProvider } from '@/components/ui/tooltip';
-import { ApiClientError, apiClient, type NavigationMenuKey } from '@/lib/api-client';
+import { ApiClientError, apiClient, describeApiError, type NavigationMenuKey } from '@/lib/api-client';
+import { notificationsApi } from '@/lib/api/endpoints';
 import { formatRelative, initials } from '@/lib/format';
 import { ROLE_LABELS, buildShellNav, type ShellNavItem } from '@/lib/navigation';
+import { useResource } from '@/lib/use-resource';
 import { cn } from '@/lib/utils';
 import { CommandPalette, type CommandItem } from './command-palette';
 import { BrandLockup, LogoMark } from './logo';
@@ -619,25 +622,40 @@ export function Avatar({ name, size = 'md' }: { name: string; size?: 'md' | 'lg'
   );
 }
 
+const NOTIFICATIONS_REFRESH_MS = 60_000;
+
+/** Notification centre (FR-C.6): GET /api/v1/notifications, refreshed every minute and on open. */
 function NotificationsButton() {
   const { t } = useLanguage();
-  const [items, setItems] = React.useState<NotificationDto[]>([]);
   const [open, setOpen] = React.useState(false);
+  const feed = useResource(() => notificationsApi.list(), []);
+  const { reload } = feed;
+  const items = feed.data?.items ?? [];
+  const unreadCount = feed.data?.unreadCount ?? 0;
 
-  const unreadCount = items.filter((item) => item.readAt === null).length;
+  React.useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void reload();
+    }, NOTIFICATIONS_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [reload]);
 
-  function markOne(id: string) {
-    const nowIso = new Date().toISOString();
-    setItems((prev) => prev.map((n) => (n.id === id ? { ...n, readAt: n.readAt ?? nowIso } : n)));
+  async function markRead(request: () => Promise<unknown>) {
+    try {
+      await request();
+      await reload();
+    } catch (err) {
+      toast.error(describeApiError(err));
+    }
   }
 
-  function markAll() {
-    const nowIso = new Date().toISOString();
-    setItems((prev) => prev.map((n) => (n.readAt ? n : { ...n, readAt: nowIso })));
+  function handleOpenChange(next: boolean) {
+    setOpen(next);
+    if (next) void reload();
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="icon-sm" className="relative" aria-label={t('shell.notifications')}>
           <Bell className="h-4 w-4" aria-hidden="true" />
@@ -657,21 +675,30 @@ function NotificationsButton() {
           {unreadCount > 0 ? (
             <button
               type="button"
-              onClick={markAll}
+              onClick={() => void markRead(() => notificationsApi.markAllRead())}
               className="text-xs font-medium text-primary hover:underline"
             >
-              Mark all read
+              {t('shell.markAllRead')}
             </button>
           ) : null}
         </div>
-        {items.length === 0 ? (
+        {feed.initialLoading ? (
+          <div className="space-y-3 p-4">
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+          </div>
+        ) : feed.error && !feed.data ? (
+          <p role="alert" className="px-6 py-8 text-center text-xs text-muted-foreground">
+            {describeApiError(feed.error)}
+          </p>
+        ) : items.length === 0 ? (
           <div className="flex flex-col items-center px-6 py-8 text-center">
             <div className="module-tile mb-3 flex h-10 w-10 items-center justify-center rounded-xl">
               <Bell className="h-4 w-4" aria-hidden="true" />
             </div>
-            <p className="text-[13px] font-medium">{t('shell.notificationsDisabledTitle')}</p>
+            <p className="text-[13px] font-medium">{t('shell.notificationsEmptyTitle')}</p>
             <p className="mt-1 text-xs leading-4 text-muted-foreground">
-              {t('shell.notificationsDisabledBody')}
+              {t('shell.notificationsEmptyBody')}
             </p>
           </div>
         ) : (
@@ -680,9 +707,11 @@ function NotificationsButton() {
               <li key={n.id}>
                 <button
                   type="button"
-                  onClick={() => markOne(n.id)}
+                  onClick={() => {
+                    if (n.readAt === null) void markRead(() => notificationsApi.markRead(n.id));
+                  }}
                   className={cn(
-                    'flex w-full flex-col gap-0.5 px-4 py-3 text-left transition-colors hover:bg-muted/40',
+                    'flex w-full flex-col gap-0.5 px-4 py-3 text-start transition-colors hover:bg-muted/40',
                     n.readAt === null && 'bg-primary/[0.04]',
                   )}
                 >

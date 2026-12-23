@@ -3,7 +3,6 @@
 // Analytics & Risk (UC-17, FR-9.1): GET /api/v1/analytics/kpis?from&to&teamId.
 
 import * as React from 'react';
-import type { AnalyticsKpiResponse } from '@synaprule/shared';
 import { Activity, BarChart3, CircleDollarSign, ListChecks, OctagonAlert, RotateCcw, ShieldCheck } from 'lucide-react';
 import { BarList } from '@/components/admin/charts';
 import { DataSourcePill, EmptyState, ErrorState, PageHeader, Panel, StatStrip } from '@/components/admin/page';
@@ -11,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/input';
 import { Segmented, Skeleton } from '@/components/ui/primitives';
 import { describeApiError } from '@/lib/api-client';
-import { usersApi } from '@/lib/api/endpoints';
+import { analyticsApi, usersApi } from '@/lib/api/endpoints';
 import { formatNumber, formatPercent, formatUsd } from '@/lib/format';
 import { useLanguage } from '@/lib/i18n';
 import { useResource } from '@/lib/use-resource';
@@ -25,21 +24,18 @@ const RANGE_LABEL: Record<Range, string> = {
   all: 'all time',
 };
 
-const EMPTY_KPIS: AnalyticsKpiResponse = {
-  adherencePercentage: 0,
-  totalChecks: 0,
-  flaggedChecks: 0,
-  overrideRatio: 0,
-  costPerResolutionUsd: 0,
-  violationsByClause: [],
-};
-
 export default function AnalyticsPage() {
   const { t } = useLanguage();
   const [range, setRange] = React.useState<Range>('30');
   const [teamId, setTeamId] = React.useState<string>('all');
   const teams = useResource(() => usersApi.listTeams(), []);
-  const kpis = useResource<AnalyticsKpiResponse>(async () => EMPTY_KPIS, [range, teamId]);
+  const kpis = useResource(() => {
+    const team = teamId === 'all' ? {} : { teamId };
+    if (range === 'all') return analyticsApi.kpis(team);
+    const to = new Date();
+    const from = new Date(to.getTime() - Number(range) * 86_400_000);
+    return analyticsApi.kpis({ from: from.toISOString(), to: to.toISOString(), ...team });
+  }, [range, teamId]);
   const k = kpis.data;
   // The API counts COMPLIANT checks for adherence and FLAGGED + ABSTAINED as flagged; the rest errored or are unfinished.
   const compliant = k ? Math.min(Math.round((k.adherencePercentage / 100) * k.totalChecks), k.totalChecks) : 0;
@@ -51,12 +47,7 @@ export default function AnalyticsPage() {
     <section aria-labelledby="page-heading" className="space-y-6">
       <PageHeader
         title={t('analytics.title')}
-        meta={
-          <DataSourcePill
-            source="preview"
-            detail="M9 Risk Intelligence & Analytics Hub backend is removed. The dashboard shell remains available with placeholder data."
-          />
-        }
+        meta={<DataSourcePill source="live" />}
         description={t('analytics.desc')}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -135,7 +126,7 @@ export default function AnalyticsPage() {
             <div className="rounded-xl border bg-card shadow-panel">
               <EmptyState
                 icon={BarChart3}
-                title={t('overview.analyticsDisabledTitle')}
+                title={t('overview.noChecksTitle')}
                 description={t('analytics.emptyDesc')}
               />
             </div>

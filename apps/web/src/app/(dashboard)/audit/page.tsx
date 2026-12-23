@@ -7,10 +7,9 @@ import * as React from 'react';
 import { CheckCircle2, Download, Fingerprint, Link2, Loader2, OctagonAlert, RotateCcw, ShieldCheck } from 'lucide-react';
 import {
   VerifyLedgerQuerySchema,
-  type LedgerEntriesResponse,
   type VerifyLedgerResponse,
 } from '@synaprule/shared';
-import { DataSourcePill, EmptyState, PageHeader, Panel } from '@/components/admin/page';
+import { DataSourcePill, EmptyState, ErrorState, PageHeader, Panel, TableSkeleton } from '@/components/admin/page';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,6 +17,8 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/primitives';
 import { Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { describeApiError } from '@/lib/api-client';
+import { auditApi } from '@/lib/api/endpoints';
 import { formatDateTime, formatNumber, humanizeEnum } from '@/lib/format';
 import { useLanguage } from '@/lib/i18n';
 import { useResource } from '@/lib/use-resource';
@@ -39,12 +40,10 @@ export default function AuditConsolePage() {
   const [errors, setErrors] = React.useState<{ fromSeq?: string; toSeq?: string }>({});
   const [running, setRunning] = React.useState(false);
   const [requestError, setRequestError] = React.useState<string | null>(null);
-  const [runs] = React.useState<VerificationRun[]>([]);
+  const [runs, setRuns] = React.useState<VerificationRun[]>([]);
+  const nextId = React.useRef(1);
   const latest = runs[0];
-  const entries = useResource<LedgerEntriesResponse>(
-    async () => ({ items: [], totalCount: 0, latestSeq: 0 }),
-    [],
-  );
+  const entries = useResource(() => auditApi.entries(), []);
 
   function exportExamPack() {
     if (!entries.data) return;
@@ -77,20 +76,26 @@ export default function AuditConsolePage() {
       return;
     }
     setErrors({});
-    setRunning(false);
-    setRequestError('M7 Tamper-Evident Audit Ledger backend has been removed; live verification is unavailable.');
+    setRunning(true);
+    setRequestError(null);
+    try {
+      const result = await auditApi.verify(scope === 'full' ? {} : parsed.data);
+      const range = scope === 'full' ? 'Entire ledger' : `#${parsed.data.fromSeq} to ${parsed.data.toSeq ? `#${parsed.data.toSeq}` : 'latest'}`;
+      setRuns((r) => [{ id: nextId.current++, range, result }, ...r].slice(0, 10));
+      // The run itself was just appended to the ledger.
+      void entries.reload();
+    } catch (err) {
+      setRequestError(describeApiError(err));
+    } finally {
+      setRunning(false);
+    }
   }
 
   return (
     <section aria-labelledby="page-heading" className="space-y-6">
       <PageHeader
         title={t('audit.title')}
-        meta={
-          <DataSourcePill
-            source="preview"
-            detail="M7 Tamper-Evident Audit Ledger backend has been removed; dashboard UI is preserved."
-          />
-        }
+        meta={<DataSourcePill source="live" />}
         description={t('audit.desc')}
       />
 
@@ -206,7 +211,11 @@ export default function AuditConsolePage() {
               </div>
             }
           >
-            {!entries.data || entries.data.items.length === 0 ? (
+            {entries.initialLoading ? (
+              <TableSkeleton rows={5} columns={4} />
+            ) : entries.error ? (
+              <ErrorState message={describeApiError(entries.error)} onRetry={() => void entries.reload()} />
+            ) : !entries.data || entries.data.items.length === 0 ? (
               <EmptyState
                 icon={Fingerprint}
                 title={t('audit.emptyTitle')}
